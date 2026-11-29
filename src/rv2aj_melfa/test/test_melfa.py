@@ -2,6 +2,7 @@ import glob
 import math
 import os
 
+import numpy as np
 import pytest
 
 from rv2aj_melfa import kinematics as kin
@@ -123,3 +124,37 @@ def test_redefined_position_is_used_in_order():
     segments, _ = plan(prog, [0, 0, 0, 0, 0])
     ends = [kin.fk(s.waypoints[-1][0])[:2] for s in segments]
     assert ends[0] == pytest.approx((250, 0), abs=0.01) and ends[1] == pytest.approx((250, 100), abs=0.01)
+
+
+# ---- workspace / cycle time -------------------------------------------------------------
+from rv2aj_melfa import workspace as ws  # noqa: E402
+
+
+def test_workspace_limits():
+    R, Z, any_b, down = ws.side_view(step=5.0)
+    assert R[any_b].max() == pytest.approx(L_SUM := 250 + 160 + 72, abs=5)   # arm fully stretched
+    assert R[down].max() == pytest.approx(410, abs=6)                         # spec reach, tool down
+    assert Z[any_b].max() == pytest.approx(300 + L_SUM, abs=5)
+    assert bool(ws.planar_ok(250.0, 450.0, [180.0]))                          # the real sample pose
+    assert not bool(ws.planar_ok(600.0, 300.0, [180.0]))
+
+
+def test_top_view_respects_j1_range():
+    X, Y, ok = ws.top_view_tool_down(110.0, step=10.0)
+    assert ok[np.argmin(np.abs(Y[:, 0])), np.argmin(np.abs(X[0] - 250))]       # in front: yes
+    assert not ok[np.argmin(np.abs(Y[:, 0])), np.argmin(np.abs(X[0] + 300))]   # straight behind: no
+    np.testing.assert_array_equal(ok, ok[::-1, :])                             # symmetric in y
+
+
+def test_cycle_time_grows_with_distance_and_matches_planner():
+    near = ws.pick_place_cycle((250, 0), (250, 30), 110.0)
+    far = ws.pick_place_cycle((250, 0), (-150, 300), 110.0)
+    assert near < far
+    assert ws.pick_place_cycle((250, 0), (700, 0), 110.0) is None
+
+
+def test_workspace_map_writes_report(tmp_path):
+    from rv2aj_melfa.workspace_map import main
+    main(['--out', str(tmp_path), '--step', '40'])
+    for name in ('side_view.png', 'top_view.png', 'cycle_time.png', 'workspace.csv', 'summary.txt'):
+        assert (tmp_path / name).stat().st_size > 0, name

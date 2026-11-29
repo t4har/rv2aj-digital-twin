@@ -12,3 +12,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .vscode/
+
+# generated reports
+rv2aj_workspace/

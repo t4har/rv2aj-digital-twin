@@ -20,5 +20,6 @@ setup(
     description='Check and play MELFA BASIC programs and position files on the RV-2AJ digital twin',
     license='TODO',
     tests_require=['pytest'],
-    entry_points={'console_scripts': ['melfa_run = rv2aj_melfa.runner:main']},
+    entry_points={'console_scripts': ['melfa_run = rv2aj_melfa.runner:main',
+                                      'workspace_map = rv2aj_melfa.workspace_map:main']},
 )

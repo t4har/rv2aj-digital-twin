@@ -56,6 +56,28 @@ It also gives an estimated cycle time from the spec joint speeds × `OVRD`/`JOVR
 
 It reproduces the real controller reading (joints 0/21.19/72.78/86.03/0 give X250 Y0 Z450 A0 B180). **The sign of A (roll) with J1 ≠ 0 is not confirmed on the real robot yet:** compare a `PPOSF` reading in mirror mode once you have the robot.
 
+## Reachability map and cycle times
+
+```bash
+ros2 run rv2aj_melfa workspace_map                                  # report in ./rv2aj_workspace
+ros2 run rv2aj_melfa workspace_map --z 110 --pick 250 0 --ovrd 50   # your working height, pick point, speed
+ros2 run rv2aj_melfa workspace_map --rviz                           # also show the cycle map in RViz
+```
+
+| Output | What it shows |
+|---|---|
+| `side_view.png` | Reachable flange positions in the arm's plane, for any tool angle and for tool pointing down |
+| `top_view.png` | Where the flange can be at height `--z` with the tool pointing down, including the dead zone behind the base (J1 ±150°) |
+| `cycle_time.png` | One pick-and-place cycle (down, grip, up, move, down, release, up, back) from `--pick` to every reachable place point |
+| `workspace.csv` | The top-view grid: x, y, reachable, cycle time |
+| `summary.txt` | Max reach (480 mm any angle, 405 mm tool down), working area, fastest/median/slowest cycle, cycles per hour |
+
+In RViz, add a *MarkerArray* display on `/rv2aj_workspace/markers`: the reachable points at the working height, coloured by cycle time.
+
+The cycle times come from the same planner as `melfa_run`, so they agree with its estimates for the same moves. That planner uses spec speeds and no acceleration ramps, so **treat the times as lower bounds**. Use `--accel-time` to add a guessed ramp per move, until you can time a real cycle and calibrate it.
+
+The map is purely kinematic. It doesn't check collisions with the base or the surroundings. Use `melfa_run --floor` on an actual program for that.
+
 ## Not for the real robot
 
 `melfa_run` plays programs only on the simulated controllers. When `rv2aj_driver` is running it refuses, unless you pass `--allow-real`.
