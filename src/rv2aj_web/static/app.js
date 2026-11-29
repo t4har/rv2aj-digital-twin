@@ -13,13 +13,17 @@ let sock = null, state = {}, planId = null, jogStep = 5, logUnread = 0, wsPick =
 let lastModel = 0, holdTimer = null, programChecked = null;
 
 // ---------------------------------------------------------------- connection
+let everOpened = false;
 function connect(password) {
   sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  sock.onopen = () => send({ cmd: 'login', password });
+  sock.onopen = () => { everOpened = true; send({ cmd: 'login', password }); };
   sock.onmessage = (e) => handle(JSON.parse(e.data));
   sock.onclose = () => {
     setConn(false);
     stopHolding();
+    if (!$('#login').classList.contains('hidden')) {
+      $('#login-error').textContent = `Cannot reach the web server at ${location.host}. Is "ros2 launch rv2aj_web web.launch.py" still running in its terminal?`;
+    }
     if (sessionStorage.getItem('pw')) setTimeout(() => connect(sessionStorage.getItem('pw')), 1500);
   };
 }
@@ -27,9 +31,9 @@ function send(obj) { if (sock && sock.readyState === 1) sock.send(JSON.stringify
 
 $('#login-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const pw = $('#password').value;
+  const pw = $('#password').value.trim();
   sessionStorage.setItem('pw', pw);
-  $('#login-error').textContent = '';
+  $('#login-error').textContent = 'Connecting…';
   if (sock) sock.close(); else connect(pw);
 });
 if (sessionStorage.getItem('pw')) connect(sessionStorage.getItem('pw'));

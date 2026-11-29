@@ -236,10 +236,14 @@ class TwinApp:
     def _dispatch(self, s, msg):
         cmd = msg.get('cmd')
         if cmd == 'login':
-            ok = hmac.compare_digest(str(msg.get('password', '')).encode(), self.password.encode())
+            given = str(msg.get('password', '')).strip()          # pasted passwords often carry spaces
+            ok = hmac.compare_digest(given.encode(), self.password.strip().encode())
             if not ok:
+                self.node.get_logger().warn(f'login failed from {s.ws.peer} (wrong password, {len(given)} characters)')
                 time.sleep(1.0)                                   # slow down guessing
-                return self._send(s, {'t': 'login', 'ok': False})
+                return self._send(s, {'t': 'login', 'ok': False,
+                                      'message': 'Wrong password. Copy it from the terminal line "RV-2AJ web twin on ..."'})
+            self.node.get_logger().info(f'browser logged in from {s.ws.peer}')
             s.authed = True
             self._send(s, {'t': 'login', 'ok': True})
             return self._send_model(s)
