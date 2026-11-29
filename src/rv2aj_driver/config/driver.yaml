@@ -17,3 +17,10 @@ rv2aj_driver:
     position_variable: JCOSIROP  # MELFA joint variable used for MOV (name known to work on CIROS setups)
     servo_on_start: true
     servo_off_on_exit: false
+
+    # gripper (command mode): GripperCommand action gripper_controller/gripper_cmd -> HOPEN/HCLOSE
+    gripper_joint: gripper_finger_joint   # '' disables the gripper
+    gripper_open_position: 0.012          # m per finger, must match rv2aj_description/config/gripper.yaml stroke
+    gripper_time: 0.5                     # s the hand needs to open/close (no sensor: the driver waits this long)
+    hand_number: 1
+    gripper_initially_open: true          # joint state shown before the first command

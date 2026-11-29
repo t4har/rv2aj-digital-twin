@@ -1,0 +1,21 @@
+# Generic 2-finger parallel gripper on the RV-2AJ flange (tool0).
+# The real gripper on the robot is not known yet: measure it and edit these numbers.
+# All lengths in metres, masses in kg. Gripper frame = tool0 (z out of the flange).
+adapter:            # flange adapter plate (cylinder)
+  radius: 0.025
+  thickness: 0.010
+body:               # gripper housing (box), centred on the tool axis
+  x: 0.040          # across the finger travel
+  y: 0.070          # along the finger travel
+  z: 0.045
+  mass: 0.30
+finger:             # each finger (box), hanging below the body
+  x: 0.020          # width
+  y: 0.010          # thickness (direction of travel)
+  z: 0.045          # length
+  mass: 0.03
+closed_gap: 0.0     # distance between the fingertips when fully closed
+stroke: 0.012       # travel of EACH finger from closed to open (open gap = closed_gap + 2*stroke)
+max_effort: 50.0    # N, grip force (simulation)
+max_velocity: 0.05  # m/s per finger (simulation)
+tcp_from_tip: 0.010 # grasp point (tcp frame) this far above the fingertips

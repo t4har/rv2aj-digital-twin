@@ -9,12 +9,21 @@
   <xacro:arg name="prefix" default=""/>
   <xacro:arg name="hardware" default="mock"/>
   <xacro:arg name="controllers_file" default="$(find rv2aj_bringup)/config/controllers.yaml"/>
+  <xacro:arg name="gripper" default="true"/>
+  <xacro:arg name="gripper_config" default="$(find rv2aj_description)/config/gripper.yaml"/>
 
   <xacro:property name="hardware" value="$(arg hardware)"/>
   <xacro:property name="prefix" value="$(arg prefix)"/>
 
   <xacro:include filename="$(find rv2aj_description)/urdf/rv2aj_macro.xacro"/>
   <xacro:rv2aj prefix="${prefix}"/>
+
+  <xacro:property name="gripper" value="$(arg gripper)"/>
+  <xacro:if value="${gripper}">
+    <xacro:include filename="$(find rv2aj_description)/urdf/gripper_macro.xacro"/>
+    <xacro:rv2aj_gripper prefix="${prefix}" parent="${prefix}tool0" config_file="$(arg gripper_config)"
+                        mimic="${hardware != 'gz'}"/>
+  </xacro:if>
 
   <link name="world"/>
   <joint name="world_to_base" type="fixed">
@@ -49,6 +58,19 @@
     <xacro:rv2aj_control_joint name="j3"/>
     <xacro:rv2aj_control_joint name="j5"/>
     <xacro:rv2aj_control_joint name="j6"/>
+    <xacro:if value="${gripper}">
+      <xacro:rv2aj_control_joint name="gripper_finger_joint"/>
+      <!-- second finger: URDF <mimic> on mock; in Gazebo it is commanded by gripper_mimic_relay -->
+      <xacro:if value="${hardware == 'gz'}">
+        <xacro:rv2aj_control_joint name="gripper_finger_right_joint"/>
+      </xacro:if>
+      <xacro:unless value="${hardware == 'gz'}">
+        <joint name="${prefix}gripper_finger_right_joint">
+          <state_interface name="position"/>
+          <state_interface name="velocity"/>
+        </joint>
+      </xacro:unless>
+    </xacro:if>
   </ros2_control>
   </xacro:if>
 

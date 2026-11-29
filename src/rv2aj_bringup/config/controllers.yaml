@@ -8,6 +8,12 @@ controller_manager:
     arm_controller:
       type: joint_trajectory_controller/JointTrajectoryController
 
+    gripper_controller:
+      type: position_controllers/GripperActionController
+
+    gripper_mimic_controller:   # Gazebo only: second finger, driven by gripper_mimic_relay
+      type: position_controllers/GripperActionController
+
 arm_controller:
   ros__parameters:
     joints: [j1, j2, j3, j5, j6]
@@ -24,3 +30,22 @@ arm_controller:
       j3: {goal: 0.01}
       j5: {goal: 0.01}
       j6: {goal: 0.01}
+
+gripper_controller:
+  ros__parameters:
+    joint: gripper_finger_joint
+    action_monitor_rate: 20.0
+    goal_tolerance: 0.001
+    max_effort: 50.0
+    allow_stalling: true        # a grasped part stops the fingers before the target: that's success
+    stall_velocity_threshold: 0.001
+    stall_timeout: 0.5
+
+gripper_mimic_controller:
+  ros__parameters:
+    joint: gripper_finger_right_joint
+    goal_tolerance: 0.001
+    max_effort: 50.0
+    allow_stalling: true
+    stall_velocity_threshold: 0.001
+    stall_timeout: 0.5

@@ -15,14 +15,21 @@ PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 XACRO_FILE = os.path.join(PKG_DIR, 'urdf', 'rv2aj.urdf.xacro')
 
 
-def load_robot():
+def load_robot(gripper=False):
     # Point the include at this source tree so the test works with or without `colcon build`.
     src = open(XACRO_FILE).read().replace('$(find rv2aj_description)', PKG_DIR)
     with tempfile.NamedTemporaryFile('w', suffix='.xacro') as tmp:
         tmp.write(src)
         tmp.flush()
-        xml = subprocess.run(['xacro', tmp.name], check=True, capture_output=True, text=True)
+        xml = subprocess.run(['xacro', tmp.name, f'gripper:={str(gripper).lower()}'],
+                             check=True, capture_output=True, text=True)
     return URDF.from_xml_string(xml.stdout)
+
+
+def gripper_config():
+    import yaml
+    with open(os.path.join(PKG_DIR, 'config', 'gripper.yaml')) as f:
+        return yaml.safe_load(f)
 
 
 def _rot(axis, angle):
@@ -90,10 +97,26 @@ def test_total_mass_is_spec_value():
     assert abs(total - 17.0) < 0.01, total
 
 
+def test_gripper_tcp_and_stroke():
+    g = gripper_config()
+    robot = load_robot(gripper=True)
+    # tcp sits on the tool axis, below the fingertips by tcp_from_tip
+    expected = 0.782 + g['adapter']['thickness'] + g['body']['z'] + g['finger']['z'] - g['tcp_from_tip']
+    np.testing.assert_allclose(fk(robot, {}, tip='tcp')[:3, 3], [0, 0, expected], atol=1e-9)
+    # arm joints unchanged; one driven finger + one mimic finger
+    movable = [j.name for j in robot.joints if j.type != 'fixed']
+    assert movable[:5] == ['j1', 'j2', 'j3', 'j5', 'j6']
+    finger = robot.joint_map['gripper_finger_joint']
+    assert finger.type == 'prismatic' and finger.limit.lower == 0 and finger.limit.upper == g['stroke']
+    assert robot.joint_map['gripper_finger_right_joint'].mimic.joint == 'gripper_finger_joint'
+
+
 def test_mesh_files_exist():
-    robot = load_robot()
+    robot = load_robot(gripper=True)
     for link in robot.links:
         for geom in [v.geometry for v in link.visuals] + [c.geometry for c in link.collisions]:
+            if not hasattr(geom, 'filename'):
+                continue  # boxes/cylinders (gripper)
             path = geom.filename.replace('package://rv2aj_description', PKG_DIR)
             assert os.path.isfile(path), path
 

@@ -15,7 +15,7 @@ import time
 import rclpy
 from rclpy._rclpy_pybind11 import RCLError
 from rclpy.executors import ExternalShutdownException
-from control_msgs.action import FollowJointTrajectory
+from control_msgs.action import FollowJointTrajectory, GripperCommand
 from geometry_msgs.msg import PointStamped
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
@@ -52,6 +52,13 @@ class MelfaDriver(Node):
         self.joint_names = list(p('joint_names', ['j1', 'j2', 'j3', 'j5', 'j6']).value)
         self.frame_id = p('base_frame', 'base_link').value
         action_name = p('action_name', 'arm_controller/follow_joint_trajectory').value
+        # Gripper: a pneumatic hand is open/closed only (HOPEN/HCLOSE); its joint state is the last command.
+        self.gripper_joint = p('gripper_joint', 'gripper_finger_joint').value       # '' = no gripper
+        self.gripper_open_position = p('gripper_open_position', 0.012).value       # m per finger
+        self.gripper_time = p('gripper_time', 0.5).value                           # s to open/close
+        self.hand_number = p('hand_number', 1).value
+        self.gripper_position = self.gripper_open_position if p('gripper_initially_open', True).value else 0.0
+        gripper_action = p('gripper_action_name', 'gripper_controller/gripper_cmd').value
         if self.mode not in ('mirror', 'command'):
             raise ValueError(f"mode must be 'mirror' or 'command', got '{self.mode}'")
 
@@ -75,6 +82,10 @@ class MelfaDriver(Node):
             self.create_service(Trigger, '~/reset_alarm', self._srv_reset_alarm, callback_group=group)
             self.create_service(SetBool, '~/servo', self._srv_servo, callback_group=group)
             self.create_service(SetBool, '~/gripper', self._srv_gripper, callback_group=group)
+            if self.gripper_joint:
+                self.gripper_action = ActionServer(
+                    self, GripperCommand, gripper_action, execute_callback=self._execute_gripper,
+                    cancel_callback=lambda _: CancelResponse.REJECT, callback_group=group)
 
         self.poll_thread = threading.Thread(target=self._poll_loop, daemon=True)
         self.poll_thread.start()
@@ -154,10 +165,15 @@ class MelfaDriver(Node):
     def _publish_joints(self, q, prev, now):
         msg = JointState()
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.name = self.joint_names
+        msg.name = list(self.joint_names)
         msg.position = [math.radians(v) for v in q]
         if prev is not None and now > prev[1]:
             msg.velocity = [math.radians(a - b) / (now - prev[1]) for a, b in zip(q, prev[0])]
+        if self.gripper_joint:
+            msg.name.append(self.gripper_joint)
+            msg.position.append(self.gripper_position)
+            if msg.velocity:
+                msg.velocity.append(0.0)
         self.js_pub.publish(msg)
 
     def _publish_tool(self, xyzab):
@@ -251,6 +267,26 @@ class MelfaDriver(Node):
         fb.error = JointTrajectoryPoint(positions=[math.radians(a - b) for a, b in zip(target, q)])
         goal_handle.publish_feedback(fb)
 
+    # ---- gripper ------------------------------------------------------------------------
+    def _execute_gripper(self, goal_handle):
+        target = goal_handle.request.command.position
+        close = target < self.gripper_open_position / 2.0
+        ok, text = self._call(lambda c: c.hand(close, self.hand_number),
+                              'gripper closed' if close else 'gripper opened')
+        result = GripperCommand.Result()
+        if not ok:
+            self.get_logger().error(f'Gripper command failed: {text}')
+            result.position = self.gripper_position
+            goal_handle.abort()
+            return result
+        time.sleep(self.gripper_time)          # no sensor on a pneumatic hand: wait, then assume done
+        self.gripper_position = 0.0 if close else self.gripper_open_position
+        result.position = self.gripper_position
+        result.reached_goal = True
+        goal_handle.succeed()
+        self.get_logger().info(text)
+        return result
+
     # ---- services ----------------------------------------------------------------------
     def _call(self, fn, ok_text):
         try:
@@ -272,8 +308,10 @@ class MelfaDriver(Node):
         return res
 
     def _srv_gripper(self, req, res):
-        res.success, res.message = self._call(lambda c: c.hand(req.data),
+        res.success, res.message = self._call(lambda c: c.hand(req.data, self.hand_number),
                                               'gripper closed' if req.data else 'gripper opened')
+        if res.success:
+            self.gripper_position = 0.0 if req.data else self.gripper_open_position
         return res
 
     def shutdown(self):

@@ -43,10 +43,12 @@ def _setup(context):
     actions = [Node(package='robot_state_publisher', executable='robot_state_publisher',
                     parameters=[{'robot_description': robot_description}, sim_time], output='screen')]
 
-    spawners = [
+    controller_names = ['joint_state_broadcaster', 'arm_controller', 'gripper_controller']
+    if use_gz:
+        controller_names.append('gripper_mimic_controller')  # second finger (see gripper_mimic_relay.py)
+    spawners = [  # one spawner: parallel spawners can stall the controller manager
         Node(package='controller_manager', executable='spawner', parameters=[sim_time],
-             arguments=['joint_state_broadcaster', 'arm_controller',
-                        '--controller-manager', '/controller_manager'], output='screen'),
+             arguments=controller_names + ['--controller-manager', '/controller_manager'], output='screen'),
     ]
 
     if use_gz:
@@ -62,6 +64,7 @@ def _setup(context):
                      arguments=['-topic', 'robot_description', '-name', 'rv2aj', '-allow_renaming', 'true'])
         actions += [
             spawn,
+            Node(package='rv2aj_bringup', executable='gripper_mimic_relay.py', parameters=[sim_time]),
             Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
                  arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']),
             RegisterEventHandler(OnProcessExit(target_action=spawn, on_exit=spawners)),

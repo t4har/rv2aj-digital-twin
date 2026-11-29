@@ -26,6 +26,8 @@ Run the tests from this folder with `python3 -m pytest test/`.
 | `base_link` | Centre of the base mounting face, z up, x towards the robot's front. Same origin as the CR1 controller's base frame. |
 | `waist_link` … `flange_link` | One per moving link, at its joint (J1, J2, J3, J5, J6) |
 | `tool0` | Centre of the flange face, 72 mm past J5, z pointing out of the flange |
+| `gripper_base`, `gripper_finger_left/right` | The generic gripper (see below) |
+| `tcp` | Grasp point between the fingers, 10 mm above the fingertips (90 mm past `tool0` with the default size) |
 
 When all joints are at 0 the arm points straight up, as on the real robot. J2, J3 and J5 all turn about +y, so positive angles tip the arm towards +x.
 
@@ -41,12 +43,20 @@ When all joints are at 0 the arm points straight up, as on the real robot. J2, J
 | Masses and inertias | The spec's 17 kg spread by CAD volume (uniform density 1264 kg/m³) | **Estimate only** |
 | Joint efforts | Placeholders for simulation | **Not from a datasheet** |
 
+## Gripper
+
+The real gripper isn't known yet, so this is a **generic 2-finger parallel gripper** built from boxes. Every dimension is in [config/gripper.yaml](config/gripper.yaml): adapter, body, fingers, stroke, closed gap and `tcp` position. Measure your gripper and edit that file. Nothing else needs to change.
+
+- `gripper_finger_joint`: 0 = closed, `stroke` (12 mm) = fully open, per finger.
+- `gripper_finger_right_joint` mirrors it with a URDF mimic (multiplier −1).
+- `xacro rv2aj.urdf.xacro gripper:=false` gives the bare arm.
+
 ## Still to check on the real robot
 
 1. **J1 and J6 sign.** The real data only covered J1 = J6 = 0. Jog J1 by +10° on the pendant and confirm the twin turns the same way (counter-clockwise seen from above). Do the same for J6.
 2. **Front of the base.** The mesh assumes the longer part of the base (the cable connectors) is at the back (−x). Compare with your robot.
 3. **Flange part length.** The CAD flange part reaches 104.5 mm past J5, but the controller's flange point is at 72 mm. `tool0` uses 72 mm. Measure your flange to see whether the CAD part includes an adapter.
-4. **Gripper.** Not modelled yet. Add it as a child of `tool0`.
+4. **Gripper.** Measure the real one and update `config/gripper.yaml`.
 
 ## Licensing
 

@@ -1,0 +1,104 @@
+<?xml version="1.0"?>
+<!--
+  Generic 2-finger parallel gripper, sized from config/gripper.yaml.
+  gripper_finger_joint : the driven finger, 0 = closed, `stroke` = fully open (metres per finger)
+  gripper_finger_right_joint mirrors it (URDF mimic, multiplier -1: its range is [-stroke, 0]). With mimic:=false it is a separate joint
+  (used in Gazebo, whose default physics engine can't do mimic joints; a relay node copies the position).
+  tcp                  : grasp point between the fingers, z pointing out of the gripper.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="box_inertial" params="m x y z *origin">
+    <inertial>
+      <xacro:insert_block name="origin"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(y*y+z*z)/12}" iyy="${m*(x*x+z*z)/12}" izz="${m*(x*x+y*y)/12}"
+               ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="rv2aj_gripper" params="prefix parent config_file mimic:=true">
+    <xacro:property name="g" value="${xacro.load_yaml(config_file)}"/>
+    <xacro:property name="ad" value="${g['adapter']}"/>
+    <xacro:property name="b" value="${g['body']}"/>
+    <xacro:property name="f" value="${g['finger']}"/>
+    <xacro:property name="body_bottom" value="${ad['thickness'] + b['z']}"/>
+    <xacro:property name="finger_y0" value="${g['closed_gap']/2 + f['y']/2}"/>
+
+    <material name="gripper_dark"><color rgba="0.20 0.21 0.24 1.0"/></material>
+    <material name="gripper_metal"><color rgba="0.62 0.65 0.70 1.0"/></material>
+
+    <joint name="${prefix}gripper_mount" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${prefix}gripper_base"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="${prefix}gripper_base">
+      <visual>
+        <origin xyz="0 0 ${ad['thickness']/2}"/>
+        <geometry><cylinder radius="${ad['radius']}" length="${ad['thickness']}"/></geometry>
+        <material name="gripper_metal"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 ${ad['thickness'] + b['z']/2}"/>
+        <geometry><box size="${b['x']} ${b['y']} ${b['z']}"/></geometry>
+        <material name="gripper_dark"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${body_bottom/2}"/>
+        <geometry><box size="${max(b['x'], 2*ad['radius'])} ${max(b['y'], 2*ad['radius'])} ${body_bottom}"/></geometry>
+      </collision>
+      <xacro:box_inertial m="${b['mass']}" x="${b['x']}" y="${b['y']}" z="${body_bottom}">
+        <origin xyz="0 0 ${body_bottom/2}"/>
+      </xacro:box_inertial>
+    </link>
+
+    <xacro:macro name="finger" params="side">
+      <link name="${prefix}gripper_finger_${side}">
+        <visual>
+          <origin xyz="0 0 ${f['z']/2}"/>
+          <geometry><box size="${f['x']} ${f['y']} ${f['z']}"/></geometry>
+          <material name="gripper_metal"/>
+        </visual>
+        <collision>
+          <origin xyz="0 0 ${f['z']/2}"/>
+          <geometry><box size="${f['x']} ${f['y']} ${f['z']}"/></geometry>
+        </collision>
+        <xacro:box_inertial m="${f['mass']}" x="${f['x']}" y="${f['y']}" z="${f['z']}">
+          <origin xyz="0 0 ${f['z']/2}"/>
+        </xacro:box_inertial>
+      </link>
+    </xacro:macro>
+
+    <xacro:finger side="left"/>
+    <xacro:finger side="right"/>
+
+    <joint name="${prefix}gripper_finger_joint" type="prismatic">
+      <parent link="${prefix}gripper_base"/>
+      <child link="${prefix}gripper_finger_left"/>
+      <origin xyz="0 ${finger_y0} ${body_bottom}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="0" upper="${g['stroke']}" effort="${g['max_effort']}" velocity="${g['max_velocity']}"/>
+    </joint>
+
+    <joint name="${prefix}gripper_finger_right_joint" type="prismatic">
+      <parent link="${prefix}gripper_base"/>
+      <child link="${prefix}gripper_finger_right"/>
+      <origin xyz="0 ${-finger_y0} ${body_bottom}" rpy="0 0 0"/>
+      <!-- mirrored finger: same +y axis, negative range (Gazebo mishandles a -y axis here) -->
+      <axis xyz="0 1 0"/>
+      <limit lower="${-g['stroke']}" upper="0" effort="${g['max_effort']}" velocity="${g['max_velocity']}"/>
+      <xacro:if value="${mimic}">
+        <mimic joint="${prefix}gripper_finger_joint" multiplier="-1" offset="0"/>
+      </xacro:if>
+    </joint>
+
+    <joint name="${prefix}gripper_tcp_joint" type="fixed">
+      <parent link="${prefix}gripper_base"/>
+      <child link="${prefix}tcp"/>
+      <origin xyz="0 0 ${body_bottom + f['z'] - g['tcp_from_tip']}" rpy="0 0 0"/>
+    </joint>
+    <link name="${prefix}tcp"/>
+  </xacro:macro>
+</robot>

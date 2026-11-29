@@ -1,9 +1,17 @@
 <?xml version="1.0"?>
-<!-- Standalone Mitsubishi MELFA RV-2AJ (arm only). -->
+<!-- Standalone Mitsubishi MELFA RV-2AJ (arm, plus the generic gripper unless gripper:=false). -->
 <robot name="rv2aj" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="prefix" default=""/>
+  <xacro:arg name="gripper" default="true"/>
+  <xacro:arg name="gripper_config" default="$(find rv2aj_description)/config/gripper.yaml"/>
+
   <xacro:include filename="$(find rv2aj_description)/urdf/rv2aj_macro.xacro"/>
   <xacro:rv2aj prefix="$(arg prefix)"/>
+
+  <xacro:if value="$(arg gripper)">
+    <xacro:include filename="$(find rv2aj_description)/urdf/gripper_macro.xacro"/>
+    <xacro:rv2aj_gripper prefix="$(arg prefix)" parent="$(arg prefix)tool0" config_file="$(arg gripper_config)"/>
+  </xacro:if>
 
   <!-- Fixes the base to the world (needed by Gazebo; also keeps KDL happy, since a root link can't carry mass). -->
   <link name="world"/>
