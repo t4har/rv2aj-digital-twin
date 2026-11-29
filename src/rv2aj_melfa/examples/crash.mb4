@@ -1,0 +1,8 @@
+' Deliberately bad program, to show what the checker reports.
+10 P1=(250.00,0.00,60.00,0.00,180.00,0.00)(6,0)   ' gripper fingers 30 mm below the table top
+20 P2=(600.00,0.00,300.00,0.00,180.00,0.00)(6,0)  ' out of reach
+30 MOV P1
+40 MOV P2
+50 MOV P3                                          ' never defined
+60 GOSUB *SUB1                                     ' not supported by the twin
+70 END

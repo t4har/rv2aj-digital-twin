@@ -1,0 +1,19 @@
+' Pick and place for the RV-2AJ twin with the generic gripper (tcp 90 mm past the flange).
+' Picks a part standing on the table at X250 Y0 and puts it down at X100 Y250.
+' Positions are the flange (tool0) in the base frame: mm and degrees, tool pointing down (B=180).
+10 DEF POS PPICK=(250.00,0.00,110.00,0.00,180.00,0.00)(6,0)
+20 DEF POS PPLACE=(100.00,250.00,113.00,0.00,180.00,0.00)(6,0)
+30 OVRD 30
+40 SPD 50
+50 HOPEN 1
+60 MOV PPICK,-60      ' 60 mm above the part
+70 MVS PPICK          ' straight down
+80 HCLOSE 1
+90 DLY 0.3
+100 MVS PPICK,-60     ' straight up
+110 MOV PPLACE,-60
+120 MVS PPLACE
+130 HOPEN 1
+140 DLY 0.3
+150 MVS PPLACE,-60
+160 END
