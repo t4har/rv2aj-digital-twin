@@ -1,0 +1,8 @@
+# The RV-2AJ has 5 axes, so it can reach a position but not every orientation.
+# position_only_ik makes KDL solve for the tool position and ignore the requested orientation.
+# (For mixed position + partial orientation goals, pick_ik is better: sudo apt install ros-jazzy-pick-ik)
+arm:
+  kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
+  kinematics_solver_search_resolution: 0.005
+  kinematics_solver_timeout: 0.05
+  position_only_ik: true

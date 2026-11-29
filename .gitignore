@@ -1,0 +1,14 @@
+# colcon workspace output
+build/
+install/
+log/
+
+# Third-party reference material (licensed by their authors; keep out of the repo)
+grabcad/
+*.pdf
+
+# Python / editor clutter
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/

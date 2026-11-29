@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<!--
+  RV-2AJ with ros2_control.
+    hardware:=mock  fake hardware that follows commands exactly (fast tests, MoveIt)
+    hardware:=gz    Gazebo Harmonic physics
+  (hardware:=real will be added with the serial driver.)
+-->
+<robot name="rv2aj" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="prefix" default=""/>
+  <xacro:arg name="hardware" default="mock"/>
+  <xacro:arg name="controllers_file" default="$(find rv2aj_bringup)/config/controllers.yaml"/>
+
+  <xacro:property name="hardware" value="$(arg hardware)"/>
+  <xacro:property name="prefix" value="$(arg prefix)"/>
+
+  <xacro:include filename="$(find rv2aj_description)/urdf/rv2aj_macro.xacro"/>
+  <xacro:rv2aj prefix="${prefix}"/>
+
+  <link name="world"/>
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="${prefix}base_link"/>
+  </joint>
+
+  <xacro:macro name="rv2aj_control_joint" params="name">
+    <joint name="${prefix}${name}">
+      <command_interface name="position"/>
+      <state_interface name="position">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="rv2aj" type="system">
+    <hardware>
+      <xacro:if value="${hardware == 'gz'}">
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+      </xacro:if>
+      <xacro:if value="${hardware == 'mock'}">
+        <plugin>mock_components/GenericSystem</plugin>
+        <param name="calculate_dynamics">true</param>
+      </xacro:if>
+    </hardware>
+    <xacro:rv2aj_control_joint name="j1"/>
+    <xacro:rv2aj_control_joint name="j2"/>
+    <xacro:rv2aj_control_joint name="j3"/>
+    <xacro:rv2aj_control_joint name="j5"/>
+    <xacro:rv2aj_control_joint name="j6"/>
+  </ros2_control>
+
+  <xacro:if value="${hardware == 'gz'}">
+    <gazebo>
+      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>$(arg controllers_file)</parameters>
+      </plugin>
+    </gazebo>
+  </xacro:if>
+</robot>

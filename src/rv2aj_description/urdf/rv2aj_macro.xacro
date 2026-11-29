@@ -1,0 +1,156 @@
+<?xml version="1.0"?>
+<!--
+  Mitsubishi MELFA RV-2AJ (5 axes: J1 J2 J3 J5 J6, no J4) - kinematic and visual description.
+
+  Frames
+    base_link : origin at the centre of the base mounting face, z up, x towards the robot front.
+                Same origin as the CR1 controller's base frame (checked: the controller reported
+                X250 Y0 Z450 for joints 0/21.19/72.78/-/86.03/0, and this chain gives the same).
+    tool0     : centre of the J6 flange face, 72 mm past the J5 axis, z pointing out of the flange.
+
+  Zero pose (all joints 0) = arm pointing straight up, as on the real robot.
+  Joint spacing measured from the GrabCAD model axes: 300.000 / 250.000 / 160.000 mm; the
+  flange distance (72 mm) comes from the controller's reference point.
+
+  Masses: 17 kg (spec) spread over the links by CAD volume (uniform density 1264 kg/m3).
+  These are ESTIMATES. Effort values are placeholders for simulation, not datasheet values.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="rv2aj_inertial" params="mass com ixx iyy izz ixy ixz iyz">
+    <inertial>
+      <origin xyz="${com}" rpy="0 0 0"/>
+      <mass value="${mass}"/>
+      <inertia ixx="${ixx}" iyy="${iyy}" izz="${izz}" ixy="${ixy}" ixz="${ixz}" iyz="${iyz}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="rv2aj" params="prefix:=''">
+
+    <material name="rv2aj_white"><color rgba="0.93 0.93 0.90 1.0"/></material>
+    <material name="rv2aj_grey"><color rgba="0.30 0.31 0.34 1.0"/></material>
+
+    <!-- Links. Each mesh is expressed in its own link frame. -->
+    <link name="${prefix}base_link">
+      <visual>
+        <geometry><mesh filename="package://rv2aj_description/meshes/visual/base.stl"/></geometry>
+        <material name="rv2aj_white"/>
+      </visual>
+      <collision>
+        <geometry><mesh filename="package://rv2aj_description/meshes/collision/base.stl"/></geometry>
+      </collision>
+      <xacro:rv2aj_inertial mass="6.659" com="-0.03889 0.0 0.07651"
+        ixx="0.0276773" iyy="0.0412805" izz="0.0385134" ixy="0.0" ixz="-0.00236045" iyz="0.0"/>
+    </link>
+
+    <link name="${prefix}waist_link">
+      <visual>
+        <geometry><mesh filename="package://rv2aj_description/meshes/visual/waist.stl"/></geometry>
+        <material name="rv2aj_white"/>
+      </visual>
+      <collision>
+        <geometry><mesh filename="package://rv2aj_description/meshes/collision/waist.stl"/></geometry>
+      </collision>
+      <xacro:rv2aj_inertial mass="2.8785" com="-0.00716 0.0 0.24846"
+        ixx="0.0115576" iyy="0.0121266" izz="0.00647088" ixy="0.0" ixz="-0.000234996" iyz="0.0"/>
+    </link>
+
+    <link name="${prefix}upper_arm_link">
+      <visual>
+        <geometry><mesh filename="package://rv2aj_description/meshes/visual/upper_arm.stl"/></geometry>
+        <material name="rv2aj_white"/>
+      </visual>
+      <collision>
+        <geometry><mesh filename="package://rv2aj_description/meshes/collision/upper_arm.stl"/></geometry>
+      </collision>
+      <xacro:rv2aj_inertial mass="4.6085" com="-0.00046 0.0 0.115"
+        ixx="0.0498407" iyy="0.037185" izz="0.0194821" ixy="0.0" ixz="8.84212e-05" iyz="0.0"/>
+    </link>
+
+    <link name="${prefix}forearm_link">
+      <visual>
+        <geometry><mesh filename="package://rv2aj_description/meshes/visual/forearm.stl"/></geometry>
+        <material name="rv2aj_white"/>
+      </visual>
+      <collision>
+        <geometry><mesh filename="package://rv2aj_description/meshes/collision/forearm.stl"/></geometry>
+      </collision>
+      <xacro:rv2aj_inertial mass="2.1154" com="0.0 -0.00032 0.06921"
+        ixx="0.0103781" iyy="0.00950744" izz="0.00348953" ixy="0.0" ixz="0.0" iyz="1.45089e-05"/>
+    </link>
+
+    <link name="${prefix}wrist_link">
+      <visual>
+        <geometry><mesh filename="package://rv2aj_description/meshes/visual/wrist.stl"/></geometry>
+        <material name="rv2aj_grey"/>
+      </visual>
+      <collision>
+        <geometry><mesh filename="package://rv2aj_description/meshes/collision/wrist.stl"/></geometry>
+      </collision>
+      <xacro:rv2aj_inertial mass="0.4076" com="0.0 0.0 -0.00517"
+        ixx="0.000378333" iyy="0.000518749" izz="0.000274178" ixy="0.0" ixz="0.0" iyz="0.0"/>
+    </link>
+
+    <link name="${prefix}flange_link">
+      <visual>
+        <geometry><mesh filename="package://rv2aj_description/meshes/visual/flange.stl"/></geometry>
+        <material name="rv2aj_grey"/>
+      </visual>
+      <collision>
+        <geometry><mesh filename="package://rv2aj_description/meshes/collision/flange.stl"/></geometry>
+      </collision>
+      <xacro:rv2aj_inertial mass="0.331" com="0.0 0.0 0.00519"
+        ixx="0.000293615" iyy="0.000293615" izz="0.000408475" ixy="0.0" ixz="0.0" iyz="0.0"/>
+    </link>
+
+    <link name="${prefix}tool0"/>
+
+    <!-- Joints. Limits and max speeds from the Mitsubishi spec. -->
+    <joint name="${prefix}j1" type="revolute">
+      <parent link="${prefix}base_link"/>
+      <child link="${prefix}waist_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${radians(-150)}" upper="${radians(150)}" velocity="${radians(180)}" effort="30"/>
+    </joint>
+
+    <joint name="${prefix}j2" type="revolute">
+      <parent link="${prefix}waist_link"/>
+      <child link="${prefix}upper_arm_link"/>
+      <origin xyz="0 0 0.300" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="${radians(-60)}" upper="${radians(120)}" velocity="${radians(90)}" effort="40"/>
+    </joint>
+
+    <joint name="${prefix}j3" type="revolute">
+      <parent link="${prefix}upper_arm_link"/>
+      <child link="${prefix}forearm_link"/>
+      <origin xyz="0 0 0.250" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="${radians(-110)}" upper="${radians(120)}" velocity="${radians(135)}" effort="20"/>
+    </joint>
+
+    <joint name="${prefix}j5" type="revolute">
+      <parent link="${prefix}forearm_link"/>
+      <child link="${prefix}wrist_link"/>
+      <origin xyz="0 0 0.160" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="${radians(-90)}" upper="${radians(90)}" velocity="${radians(180)}" effort="5"/>
+    </joint>
+
+    <joint name="${prefix}j6" type="revolute">
+      <parent link="${prefix}wrist_link"/>
+      <child link="${prefix}flange_link"/>
+      <origin xyz="0 0 0.072" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${radians(-200)}" upper="${radians(200)}" velocity="${radians(210)}" effort="3"/>
+    </joint>
+
+    <joint name="${prefix}flange_to_tool0" type="fixed">
+      <parent link="${prefix}flange_link"/>
+      <child link="${prefix}tool0"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+  </xacro:macro>
+</robot>
