@@ -3,7 +3,7 @@
   RV-2AJ with ros2_control.
     hardware:=mock  fake hardware that follows commands exactly (fast tests, MoveIt)
     hardware:=gz    Gazebo Harmonic physics
-  (hardware:=real will be added with the serial driver.)
+    hardware:=real  the real robot through rv2aj_driver (no ros2_control)
 -->
 <robot name="rv2aj" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="prefix" default=""/>
@@ -32,6 +32,8 @@
     </joint>
   </xacro:macro>
 
+  <!-- hardware:=real: no ros2_control block; rv2aj_driver talks to the CR1 directly. -->
+  <xacro:if value="${hardware in ('gz', 'mock')}">
   <ros2_control name="rv2aj" type="system">
     <hardware>
       <xacro:if value="${hardware == 'gz'}">
@@ -48,6 +50,7 @@
     <xacro:rv2aj_control_joint name="j5"/>
     <xacro:rv2aj_control_joint name="j6"/>
   </ros2_control>
+  </xacro:if>
 
   <xacro:if value="${hardware == 'gz'}">
     <gazebo>

@@ -6,6 +6,8 @@ MoveIt 2 for the RV-2AJ. It is written by hand rather than with the Setup Assist
 cd ~/projects_ws/digital_twin_rv-2aj && source install/setup.bash
 ros2 launch rv2aj_moveit_config moveit.launch.py                # fake hardware + RViz MoveIt panel
 ros2 launch rv2aj_moveit_config moveit.launch.py hardware:=gz   # same, on Gazebo physics
+ros2 launch rv2aj_moveit_config moveit.launch.py hardware:=real port:=/dev/ttyUSB0          # real robot (see rv2aj_driver)
+ros2 launch rv2aj_moveit_config moveit.launch.py hardware:=real port:=/tmp/rv2aj_fake_cr1  # fake CR1
 
 # second terminal:
 ros2 run rv2aj_moveit_config move_to_point.py 0.25 0.0 0.45 --down   # tool to a point, pointing down
