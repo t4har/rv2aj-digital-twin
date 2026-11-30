@@ -4,8 +4,8 @@
   <name>rv2aj_bringup</name>
   <version>0.1.0</version>
   <description>ros2_control bringup for the Mitsubishi RV-2AJ digital twin: Gazebo and fake hardware.</description>
-  <maintainer email="user@todo.todo">rv2aj twin</maintainer>
-  <license>TODO</license>
+  <maintainer email="218482208+t4har@users.noreply.github.com">t4har</maintainer>
+  <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 

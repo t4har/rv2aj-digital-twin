@@ -60,4 +60,4 @@ The real gripper isn't known yet, so this is a **generic 2-finger parallel gripp
 
 ## Licensing
 
-The meshes are derived from a GrabCAD community model. Check GrabCAD's terms before publishing this package publicly.
+The code and URDF are MIT-licensed (see the repository's `LICENSE`). The meshes are derived from a GrabCAD community model by E. Abedloo and are **not** covered by the MIT licence. See [meshes/README.md](meshes/README.md) for credit and terms.

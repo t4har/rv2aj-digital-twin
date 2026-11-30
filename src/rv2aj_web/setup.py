@@ -25,10 +25,10 @@ setup(
     ] + tree('static', 'share/' + package_name + '/static'),
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='rv2aj twin',
-    maintainer_email='user@todo.todo',
+    maintainer='t4har',
+    maintainer_email='218482208+t4har@users.noreply.github.com',
     description='Watch and command the RV-2AJ digital twin from a web browser',
-    license='TODO',
+    license='MIT',
     tests_require=['pytest'],
     entry_points={'console_scripts': ['web_server = rv2aj_web.app:main']},
 )

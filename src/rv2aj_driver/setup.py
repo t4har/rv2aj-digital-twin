@@ -15,10 +15,10 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='rv2aj twin',
-    maintainer_email='user@todo.todo',
+    maintainer='t4har',
+    maintainer_email='218482208+t4har@users.noreply.github.com',
     description='Serial driver for the Mitsubishi RV-2AJ (CR1 controller) and a fake controller for testing',
-    license='TODO',
+    license='MIT',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [

@@ -4,8 +4,8 @@
   <name>rv2aj_web</name>
   <version>0.1.0</version>
   <description>Watch and command the RV-2AJ digital twin from a web browser (three.js, no extra web framework).</description>
-  <maintainer email="user@todo.todo">rv2aj twin</maintainer>
-  <license>TODO</license>
+  <maintainer email="218482208+t4har@users.noreply.github.com">t4har</maintainer>
+  <license>MIT</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>rv2aj_description</exec_depend>

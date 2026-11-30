@@ -10,7 +10,7 @@ ros2 launch rv2aj_web web.launch.py hardware:=real port:=/dev/ttyUSB0  # the rea
 ros2 launch rv2aj_web web.launch.py hardware:=none                     # web server only
 ```
 
-The terminal prints the address, e.g. `http://192.169.0.185:8080`, and the password.
+The terminal prints the address, e.g. `http://<this-pc-ip>:8080`, and the password.
 - **Password:** generated on first start and saved in `~/.config/rv2aj_web/password`. Set your own with `password:=...` or by editing that file.
 - **Firewall:** if other devices can't connect, allow the port, e.g. `sudo ufw allow 8080/tcp`.
 
