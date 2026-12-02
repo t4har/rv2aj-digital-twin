@@ -17,11 +17,9 @@ from launch_ros.substitutions import FindPackageShare
 
 def _snap_env_fix():
     """Clear the snap VS Code terminal variables that make RViz/Qt crash (libpthread symbol error)."""
-    if os.environ.get('SNAP_NAME') != 'code':
-        return []
     names = ['GTK_PATH', 'GTK_EXE_PREFIX', 'GIO_MODULE_DIR', 'GDK_PIXBUF_MODULE_FILE',
              'GDK_PIXBUF_MODULEDIR', 'GTK_IM_MODULE_FILE', 'LOCPATH', 'GSETTINGS_SCHEMA_DIR']
-    actions = [UnsetEnvironmentVariable(v) for v in names if v in os.environ]
+    actions = [UnsetEnvironmentVariable(v) for v in names if '/snap/' in os.environ.get(v, '')]
     for var in ('XDG_DATA_DIRS', 'XDG_CONFIG_DIRS'):
         if f'{var}_VSCODE_SNAP_ORIG' in os.environ:
             actions.append(SetEnvironmentVariable(var, os.environ[f'{var}_VSCODE_SNAP_ORIG']))

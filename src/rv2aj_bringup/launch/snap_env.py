@@ -14,9 +14,8 @@ _SNAP_VARS = ['GTK_PATH', 'GTK_EXE_PREFIX', 'GIO_MODULE_DIR', 'GDK_PIXBUF_MODULE
 
 
 def snap_env_fix():
-    if os.environ.get('SNAP_NAME') != 'code':
-        return []
-    actions = [UnsetEnvironmentVariable(v) for v in _SNAP_VARS if v in os.environ]
+    # Clear any of these variables that point into /snap, whichever snap terminal set them.
+    actions = [UnsetEnvironmentVariable(v) for v in _SNAP_VARS if '/snap/' in os.environ.get(v, '')]
     for var in ('XDG_DATA_DIRS', 'XDG_CONFIG_DIRS'):
         original = os.environ.get(f'{var}_VSCODE_SNAP_ORIG')
         if original is not None:
