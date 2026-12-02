@@ -5,7 +5,8 @@ import pytest
 from rv2aj_driver.fake_cr1 import FakeCR1, forward_kinematics
 from rv2aj_driver.melfa_protocol import (MelfaClient, MelfaError, format_joint_position,
                                          parse_named_values, JOINT_KEYS, CARTESIAN_KEYS)
-from rv2aj_driver.trajectory import move_duration, out_of_limits, override_for_move, select_waypoints
+from rv2aj_driver.trajectory import (move_duration, out_of_limits, override_for_move, select_waypoints,
+                                     straight_path_deviation)
 
 # Replies recorded from a real CR1 (alexandremstf/ros_mitsubishi source comments)
 REAL_JPOSF = 'J1;0.00;J2;21.19;J3;72.78;J4;****;J5;86.03;J6;0.00;;****,****;50;0.00;00000000'
@@ -63,6 +64,16 @@ def test_waypoint_selection_keeps_last_and_big_steps():
     pts = [[0, 0, 0, 0, 0], [5, 0, 0, 0, 0], [16, 0, 0, 0, 0], [20, 0, 0, 0, 0], [40, 0, 0, 0, 0]]
     sel = select_waypoints(pts, [0, 1, 2, 3, 4], max_step_deg=15)
     assert [p for p, _ in sel] == [[16, 0, 0, 0, 0], [40, 0, 0, 0, 0]]
+
+
+def test_straight_joint_path_is_one_move():
+    start, end = [0, 0, 0, 0, 0], [60, 30, -45, 20, 90]
+    straight = [[a + (b - a) * k / 20 for a, b in zip(start, end)] for k in range(21)]
+    assert straight_path_deviation(straight) < 1e-9
+    curved = [list(q) for q in straight]
+    curved[10][1] += 8.0                       # a detour on J2 halfway
+    assert 7.0 < straight_path_deviation(curved) <= 8.0
+    assert straight_path_deviation([start, end]) == 0.0
 
 
 def test_override_matches_planned_duration_and_cap():

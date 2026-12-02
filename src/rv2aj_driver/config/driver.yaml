@@ -1,17 +1,18 @@
-# Settings for the real robot. Check the serial settings against your CR1 controller's
-# parameters (the two codebases that drove an RV-2AJ disagree on parity: EVEN vs NONE).
+# Settings for the real robot. 9600 baud, 8 data bits, even parity, 2 stop bits answered on
+# a real CR1 (software Ver.K9). Check your controller's parameters if yours differs.
 rv2aj_driver:
   ros__parameters:
     port: /dev/ttyUSB0
     baudrate: 9600
     parity: E            # E, N or O
-    stopbits: 1
+    stopbits: 2
     reply_timeout: 1.0   # s
     poll_rate: 10.0      # Hz; the real rate is limited by the serial line (about 5-10 Hz at 9600 baud)
     cartesian_every: 0   # also read PPOSF every N polls and publish ~/tool_position (0 = off)
 
     # command mode only
-    max_speed_percent: 20.0      # cap for the JOVRD speed override
+    max_speed_percent: 100.0     # cap for the JOVRD speed override (the planned speed is used up to this)
+    single_move_tolerance_deg: 2.0  # a path this close to a straight joint move runs as ONE MOV, without stops
     goal_tolerance_deg: 0.2      # a waypoint counts as reached within this
     max_waypoint_step_deg: 15.0  # keep a trajectory point every time a joint moves this much
     position_variable: JCOSIROP  # MELFA joint variable used for MOV (name known to work on CIROS setups)

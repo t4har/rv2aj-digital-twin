@@ -10,9 +10,10 @@ It includes a **fake CR1** for testing without the robot.
 | `mirror` (default) | Polls `JPOSF` and publishes `/joint_states`, so the twin follows the real arm | **No.** It never takes operation rights. |
 | `command` | Also provides `arm_controller/follow_joint_trajectory` and `gripper_controller/gripper_cmd` (both used by MoveIt), plus services `~/servo`, `~/reset_alarm` and `~/gripper` | Yes |
 
-The CR1 can't stream setpoints fast enough over 9600 baud. So a trajectory runs as MOV commands through selected waypoints:
-- **Waypoints:** a point is kept each time any joint has moved 15°. The robot stops briefly at each one.
-- **Speed:** the JOVRD override is set to match the planned timing, capped at `max_speed_percent` (20 % by default).
+The CR1 can't stream setpoints fast enough over 9600 baud. So a trajectory runs as MOV commands:
+- **One move:** if the planned path is a straight line in joint space (within `single_move_tolerance_deg`, 2° by default), it runs as a **single MOV, without stopping**. This is the usual case for point-to-point moves.
+- **Waypoints:** otherwise (for example a straight-line Cartesian descent), a point is kept each time any joint has moved 15°, and the robot stops briefly at each one.
+- **Speed:** the JOVRD override is set to match the planned timing, capped at `max_speed_percent` (100 % by default, so the planned speed is used).
 - **Gripper:** commands become `HOPEN 1` / `HCLOSE 1`. The hand is open/closed only and has no sensor, so the driver waits `gripper_time` and then reports the commanded state. If your hand is switched by outputs instead (e.g. `M_OUT`), that part needs adapting.
 - **Cancelling** a trajectory stops it after the current MOV. **The E-stop is the only real stop.**
 

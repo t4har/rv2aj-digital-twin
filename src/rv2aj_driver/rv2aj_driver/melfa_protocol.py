@@ -62,6 +62,7 @@ class MelfaClient:
     def __init__(self, port, baudrate=9600, parity='E', stopbits=1, timeout=1.0,
                  robot_no=1, slot_no=1, connection=None):
         self.prefix = f'{robot_no};{slot_no};'
+        self.alarm = False       # last reply said an alarm is active (lower-case 'Qok'/'Qer')
         self.timeout = timeout
         if connection is not None:     # for tests: any object with read/write/reset_input_buffer
             self.ser = connection
@@ -88,9 +89,13 @@ class MelfaClient:
         self.ser.reset_input_buffer()
         self.ser.write((self.prefix + cmd + '\r').encode('ascii'))
         reply = self._read_reply(self.timeout if timeout is None else timeout)
-        if reply.startswith('QoK'):
-            return reply[3:]
-        if reply.startswith('QeR'):
+        # 'QoK'/'QeR' = success/failure. A lower-case last letter ('Qok'/'Qer', seen on a real
+        # CR1 right after a failed move) is taken to mean the same with an alarm active.
+        head = reply[:3]
+        if head in ('QoK', 'Qok', 'QeR', 'Qer'):
+            self.alarm = head[2].islower()
+            if head.upper() == 'QOK':
+                return reply[3:]
             raise MelfaError(cmd, reply[3:])
         raise MelfaProtocolError(f'unexpected reply to {cmd!r}: {reply!r}')
 

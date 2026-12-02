@@ -5,8 +5,9 @@ mode:=mirror  (default) read-only: polls the joints and publishes /joint_states,
 mode:=command also provides arm_controller/follow_joint_trajectory (the action MoveIt uses)
               and services for servo power, alarm reset and the gripper.
 
-A trajectory is executed as MOV commands through selected waypoints (the robot stops at each),
-with the JOVRD speed override capped at max_speed_percent.
+A trajectory that is straight in joint space runs as one MOV (no stops). Other trajectories run
+as MOVs through selected waypoints (the robot stops briefly at each). The JOVRD speed override
+follows the planned timing, capped at max_speed_percent.
 """
 import math
 import threading
@@ -26,7 +27,8 @@ from std_srvs.srv import SetBool, Trigger
 from trajectory_msgs.msg import JointTrajectoryPoint
 
 from rv2aj_driver.melfa_protocol import MelfaClient, MelfaError, MelfaProtocolError
-from rv2aj_driver.trajectory import move_duration, out_of_limits, override_for_move, select_waypoints
+from rv2aj_driver.trajectory import (move_duration, out_of_limits, override_for_move, select_waypoints,
+                                     straight_path_deviation)
 
 R = FollowJointTrajectory.Result
 
@@ -43,7 +45,8 @@ class MelfaDriver(Node):
         self.mode = p('mode', 'mirror').value
         self.poll_rate = p('poll_rate', 10.0).value
         self.cartesian_every = p('cartesian_every', 0).value
-        self.max_speed_percent = p('max_speed_percent', 20.0).value
+        self.max_speed_percent = p('max_speed_percent', 100.0).value
+        self.single_move_tolerance_deg = p('single_move_tolerance_deg', 2.0).value
         self.goal_tolerance_deg = p('goal_tolerance_deg', 0.2).value
         self.max_waypoint_step_deg = p('max_waypoint_step_deg', 15.0).value
         self.position_variable = p('position_variable', 'JCOSIROP').value
@@ -65,6 +68,7 @@ class MelfaDriver(Node):
         self.serial_lock = threading.Lock()
         self.client = None
         self.q_deg = None            # latest joint angles from the robot
+        self.alarm_reported = False  # alarm state last reported in the log
         self.q_stamp = 0.0
         self.override = None
         self.busy = False
@@ -136,6 +140,13 @@ class MelfaDriver(Node):
                     xyz = None
                     if self.cartesian_every and count % self.cartesian_every == 0:
                         xyz = self.client.read_cartesian()
+                if self.client.alarm != self.alarm_reported:
+                    self.alarm_reported = self.client.alarm
+                    if self.client.alarm:
+                        self.get_logger().warn('The controller reports an alarm. Read the code on its display, '
+                                               'fix the cause, then reset it (RESET button or ~/reset_alarm).')
+                    else:
+                        self.get_logger().info('Controller alarm cleared.')
                 now = time.monotonic()
                 self.q_deg, self.q_stamp = q, now
                 self._publish_joints(q, prev, now)
@@ -205,7 +216,11 @@ class MelfaDriver(Node):
             self.busy = False
 
     def _result(self, code, text):
-        (self.get_logger().info if code == R.SUCCESSFUL else self.get_logger().error)(text)
+        # rclpy refuses one call site logging at different severities, so keep two call sites
+        if code == R.SUCCESSFUL:
+            self.get_logger().info(text)
+        else:
+            self.get_logger().error(text)
         return R(error_code=code, error_string=text)
 
     def _run_trajectory(self, goal_handle):
@@ -220,8 +235,15 @@ class MelfaDriver(Node):
                 return self._result(R.INVALID_GOAL, f'{self.joint_names[bad]} target {q[bad]:.2f} deg '
                                     'is outside the joint range')
 
-        waypoints = select_waypoints(positions, times, self.max_waypoint_step_deg)
-        self.get_logger().info(f'Executing {len(traj.points)} trajectory points as {len(waypoints)} MOV(s)')
+        deviation = straight_path_deviation(positions)
+        if deviation <= self.single_move_tolerance_deg:
+            waypoints = [(positions[-1], times[-1])]
+            self.get_logger().info(f'Executing {len(traj.points)} trajectory points as 1 MOV '
+                                   f'(straight in joint space within {deviation:.2f} deg)')
+        else:
+            waypoints = select_waypoints(positions, times, self.max_waypoint_step_deg)
+            self.get_logger().info(f'Executing {len(traj.points)} trajectory points as {len(waypoints)} MOVs '
+                                   f'(the path curves {deviation:.1f} deg away from a straight joint move)')
         prev_q, prev_t = list(self.q_deg), 0.0
         for target, t in waypoints:
             percent = override_for_move(prev_q, target, t - prev_t, self.max_speed_percent)
