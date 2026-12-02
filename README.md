@@ -7,9 +7,9 @@ A digital twin of the **Mitsubishi MELFA RV-2AJ**, a 5-axis educational arm with
 - a serial driver for the real CR1 controller;
 - a MELFA BASIC program checker;
 - workspace and cycle-time analysis;
-- a browser interface to watch and command the robot.
+- a browser interface to watch and command the robot, build step programs (waypoints, gripper, waits) and run them on the real arm.
 
-> **Status:** everything is tested in simulation and against a built-in fake CR1 controller. The serial protocol is based on code that drove real RV-2AJ robots, but this driver has **not yet been run on a real robot**. Read the safety notes before connecting one.
+> **Status:** the driver has run on a real RV-2AJ (CR1, software Ver.K9) over a USB–RS-232 adapter at 9600 baud, 8E2. It reads joints and positions, and moves the arm from the browser with hold-to-move. Step programs, the example programs and the gripper commands are so far tested only in simulation and against the built-in fake CR1 controller. Read the safety notes before connecting a robot.
 
 ## Packages
 
@@ -44,7 +44,9 @@ colcon build && source install/setup.bash
 | Pick and place | `ros2 run rv2aj_moveit_config pick_place_demo.py` |
 | Check a MELFA program | `ros2 run rv2aj_melfa melfa_run program.mb4 --check --floor 0` |
 | Workspace and cycle-time report | `ros2 run rv2aj_melfa workspace_map` |
-| Use it from a browser | `ros2 launch rv2aj_web web.launch.py`, then open `http://<this-pc>:8080` with the password printed in the terminal |
+| Use it from a browser (simulation) | `ros2 launch rv2aj_web web.launch.py`, then open `http://<this-pc>:8080` with the password printed in the terminal |
+| Command the real robot from a browser | `ros2 launch rv2aj_web web.launch.py hardware:=real port:=/dev/ttyUSB0` (CR1 on AUTO (Ext.), pendant on DISABLE) |
+| Run an example program | In the browser: Program tab → book button → Continuous rotation, Robot dance, Pick and place or Continuous translation → **Check and preview** → **Run** (hold it on the real robot) |
 | Test the driver without a robot | `ros2 run rv2aj_driver fake_cr1`, then `ros2 launch rv2aj_moveit_config moveit.launch.py hardware:=real port:=/tmp/rv2aj_fake_cr1` |
 
 Each package's README has the details.
@@ -52,13 +54,16 @@ Each package's README has the details.
 ## How accurate is the model?
 
 - **Link lengths** (300 / 250 / 160 / 72 mm): measured from the CAD joint axes.
-- **Real-robot check:** a real CR1 reading (joints 0 / 21.19 / 72.78 / – / 86.03 / 0° → X250 Y0 Z450 B180) is reproduced to under 0.5 mm by the URDF, by MoveIt and by the MELFA kinematics.
+- **Real-robot checks:**
+  - a CR1 reading published with [ros_mitsubishi](https://github.com/alexandremstf/ros_mitsubishi) (joints 0 / 21.19 / 72.78 / – / 86.03 / 0° → X250 Y0 Z450 B180) is reproduced to under 0.5 mm by the URDF, by MoveIt and by the MELFA kinematics;
+  - on this project's own robot (2026-12-01), joints 0.22 / 0.63 / 0.26 / – / 0.10 / −1.99° read X6.43 Y0.02 Z781.96 A−1.77 B0.99 on the controller, and the MELFA kinematics give the same point within 0.05 mm.
+- **Serial settings:** 9600 baud, 8 data bits, even parity, 2 stop bits, confirmed on a real CR1 (Ver.K9).
 - **Joint limits and speeds:** from the Mitsubishi spec.
 - **Masses:** estimated (17 kg spread over the links by CAD volume).
 - **Gripper:** generic; edit `rv2aj_description/config/gripper.yaml` to match yours.
 - **Not yet confirmed on a real robot:**
-  - the J1/J6 rotation directions and the MELFA A (roll) angle convention when J1 ≠ 0;
-  - the controller's serial parity setting;
+  - the J1/J6 rotation directions and the MELFA A (roll) angle convention for larger J1 angles (checked only near J1 = 0);
+  - the gripper commands (`HOPEN 1` / `HCLOSE 1`);
   - real acceleration (cycle times are best-case).
 
 ## Safety
@@ -68,6 +73,7 @@ This software can move a real industrial robot. **Use it at your own risk** (see
 - **Keep the pendant E-stop within reach.** No STOP button in this software is an emergency stop.
 - **Web interface:**
   - on the real robot it requires a typed confirmation, warns above 30 % speed and uses hold-to-move (releasing the button switches the servos off), also for step programs, which run only from a fresh check;
+  - the example programs use example positions: check them against your table, gripper and surroundings, teach your own pick and place points, and keep the whole 240° sweep of the rotation example clear;
   - it serves plain HTTP, so use it only on a trusted local network.
 - **MELFA text programs** are played only in simulation. Run them on the controller itself.
 
