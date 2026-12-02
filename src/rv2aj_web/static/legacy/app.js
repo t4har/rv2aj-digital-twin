@@ -11,6 +11,7 @@ const deg = (r) => (r * 180) / Math.PI;
 const viewer = new Viewer($('#canvas-wrap'));
 let sock = null, state = {}, planId = null, jogStep = 5, logUnread = 0, wsPick = null;
 let lastModel = 0, holdTimer = null, programChecked = null;
+let speedWarnAt = null;   // REAL robot: warn above this speed (%)
 
 // ---------------------------------------------------------------- connection
 let everOpened = false;
@@ -91,6 +92,8 @@ function onState(s) {
   sp.max = s.speed_max;
   if (document.activeElement !== sp) { sp.value = s.speed; $('#speed-out').textContent = `${s.speed} %`; }
   sp.disabled = !mine;
+  speedWarnAt = s.speed_warn;
+  updateSpeedWarning();
 
   const servo = $('#servo-pill');
   servo.textContent = `Servo ${s.servo === true ? 'ON' : s.servo === false ? 'OFF' : '?'}`;
@@ -163,7 +166,12 @@ $('#confirm-form').addEventListener('submit', (e) => {
 });
 $('#confirm-cancel').addEventListener('click', () => $('#confirm-real').classList.add('hidden'));
 $('#stop-btn').addEventListener('click', () => { stopHolding(); send({ cmd: 'stop' }); });
-$('#speed').addEventListener('input', (e) => ($('#speed-out').textContent = `${e.target.value} %`));
+function updateSpeedWarning() {
+  const fast = speedWarnAt != null && +$('#speed').value > speedWarnAt;
+  $('#speed-warn').classList.toggle('hidden', !fast);
+  $('#speed-out').classList.toggle('warn-text', fast);
+}
+$('#speed').addEventListener('input', (e) => { $('#speed-out').textContent = `${e.target.value} %`; updateSpeedWarning(); });
 $('#speed').addEventListener('change', (e) => { send({ cmd: 'set_speed', value: +e.target.value }); clearPlan(); });
 $('#servo-on').addEventListener('click', () => send({ cmd: 'servo', on: true }));
 $('#alarm-reset').addEventListener('click', () => send({ cmd: 'reset_alarm' }));
@@ -212,6 +220,7 @@ for (const n of ARM) {
       <input type="range" min="${lo}" max="${hi}" step="0.5" value="0">
       <input type="number" min="${lo}" max="${hi}" step="0.5" value="0">
       <button class="btn small" data-d="-1">−</button><button class="btn small" data-d="1">+</button>
+      <button class="btn small zero" title="Set ${n.toUpperCase()} to 0°" aria-label="Set ${n.toUpperCase()} to 0°">&#x21BB;</button>
       <span class="now mono">now —</span>
     </div>`);
 }
@@ -241,6 +250,7 @@ $$('.jog-row').forEach((r) => {
     setJog(n, +r.querySelector('input[type=number]').value + jogStep * +b.dataset.d);
     jogChanged();
   }));
+  r.querySelector('.zero').addEventListener('click', () => { setJog(n, 0); jogChanged(); });
 });
 $$('#jog-step button').forEach((b) => b.addEventListener('click', () => {
   jogStep = +b.dataset.step;

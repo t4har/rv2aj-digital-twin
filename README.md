@@ -20,7 +20,7 @@ A digital twin of the **Mitsubishi MELFA RV-2AJ**, a 5-axis educational arm with
 | [rv2aj_moveit_config](src/rv2aj_moveit_config) | MoveIt 2 (position-only IK for the 5-axis arm), move-to-point and pick-and-place demos |
 | [rv2aj_driver](src/rv2aj_driver) | CR1 serial driver (RS-232): read-only mirror mode and command mode, plus a fake CR1 for testing |
 | [rv2aj_melfa](src/rv2aj_melfa) | Check, preview and play MELFA BASIC programs and `.POS` files; reachability maps and cycle-time estimates |
-| [rv2aj_web](src/rv2aj_web) | Browser interface (three.js): live 3D view, jog, move to point, gripper, programs, workspace map |
+| [rv2aj_web](src/rv2aj_web) | Browser interface (three.js): live 3D view, jog, move to point, gripper, step programs that run on the real arm, MELFA programs, workspace map; light/dark, English/French/Arabic |
 
 ## Quick start
 
@@ -67,9 +67,9 @@ This software can move a real industrial robot. **Use it at your own risk** (see
 - **Start in mirror mode** (read-only), then command mode at low speed.
 - **Keep the pendant E-stop within reach.** No STOP button in this software is an emergency stop.
 - **Web interface:**
-  - on the real robot it requires a typed confirmation, caps speed at 30 % and uses hold-to-move (releasing the button switches the servos off);
+  - on the real robot it requires a typed confirmation, warns above 30 % speed and uses hold-to-move (releasing the button switches the servos off), also for step programs, which run only from a fresh check;
   - it serves plain HTTP, so use it only on a trusted local network.
-- **MELFA programs** are played only in simulation. Run them on the controller itself.
+- **MELFA text programs** are played only in simulation. Run them on the controller itself.
 
 ## Credits and third-party material
 
@@ -78,6 +78,8 @@ This software can move a real industrial robot. **Use it at your own risk** (see
 | Robot meshes (`src/rv2aj_description/meshes`) | GrabCAD "RV2AJ Mitsubishi robot - assembly model" by E. Abedloo (2014) | GrabCAD terms / author's rights, **not MIT**. See [meshes/README.md](src/rv2aj_description/meshes/README.md) |
 | Example `.POS` files (`src/rv2aj_melfa/examples/themalaland`) | [TheMalaland/_Mitsubishi_Melfa_RV_2AJ](https://github.com/TheMalaland/_Mitsubishi_Melfa_RV_2AJ) | Apache-2.0 |
 | three.js r170 (`src/rv2aj_web/static/vendor/three`) | three.js authors | MIT |
+| Inter, IBM Plex Sans Arabic (`src/rv2aj_web/static/vendor/fonts`) | The Inter Project Authors; IBM Corp. | SIL Open Font License 1.1 (licence files next to the fonts) |
+| Lucide icons (`src/rv2aj_web/static/js/icons.js`) | Lucide contributors | ISC |
 
 The CR1 serial protocol and kinematics also draw on:
 - [alexandremstf/ros_mitsubishi](https://github.com/alexandremstf/ros_mitsubishi);

@@ -1,195 +1,358 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <title>RV-2AJ Digital Twin</title>
-  <link rel="stylesheet" href="style.css">
+  <script>
+    // theme and language before the first paint (no flash)
+    (function () {
+      try {
+        var t = localStorage.getItem('rv2aj.theme');
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+        var l = localStorage.getItem('rv2aj.lang');
+        if (l === 'en' || l === 'fr' || l === 'ar') {
+          document.documentElement.lang = l;
+          document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+        }
+      } catch (e) { /* storage blocked: defaults */ }
+    })();
+  </script>
+  <link rel="preload" href="vendor/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/app.css">
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
 </head>
 <body>
 
-<!-- Login -->
-<div id="login" class="overlay">
-  <form id="login-form" class="card login-card">
-    <div class="brand">RV-2AJ <span>Digital Twin</span></div>
-    <p class="muted">Enter the password shown in the terminal where the web server was started.</p>
-    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
-    <button class="btn primary" type="submit">Connect</button>
-    <p id="login-error" class="error"></p>
+<!-- ============================================================ login -->
+<div id="login" class="overlay overlay-login" role="dialog" aria-modal="true" aria-labelledby="login-title">
+  <form id="login-form" class="sheet login-sheet" autocomplete="on">
+    <div class="sheet-prefs">
+      <button type="button" class="btn btn-icon btn-ghost js-theme" data-i18n-aria="prefs.toDark"><i data-icon="moon"></i></button>
+      <label class="lang-select"><i data-icon="languages"></i>
+        <select class="js-lang" data-i18n-aria="prefs.lang">
+          <option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option>
+        </select>
+      </label>
+    </div>
+    <span class="brand-mark brand-mark-lg"><i data-icon="robot-arm"></i></span>
+    <h1 id="login-title" class="sheet-title">RV-2AJ <span class="brand-sub" data-i18n="brand.twin">Digital Twin</span></h1>
+    <p class="sheet-text" data-i18n="login.help">Enter the password shown in the terminal where the web server was started.</p>
+    <label class="field">
+      <span class="field-label" data-i18n="login.password">Password</span>
+      <input id="password" type="password" autocomplete="current-password" required dir="ltr">
+    </label>
+    <button class="btn btn-primary btn-lg" type="submit" data-i18n="login.connect">Connect</button>
+    <p id="login-error" class="form-error" role="alert"></p>
   </form>
 </div>
 
-<!-- Typed confirmation for the real robot -->
-<div id="confirm-real" class="overlay hidden">
-  <form id="confirm-form" class="card login-card">
-    <div class="brand warn-text">Control the REAL robot</div>
+<!-- ============================================================ REAL confirmation -->
+<div id="confirm-real" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <form id="confirm-form" class="sheet confirm-sheet">
+    <span class="sheet-icon"><i data-icon="shield-alert"></i></span>
+    <h2 id="confirm-title" class="sheet-title" data-i18n="confirm.title">Control the real robot</h2>
     <ul class="checklist">
-      <li>Someone is at the teach pendant with the E-stop in reach.</li>
-      <li>The working area is clear of people and loose objects.</li>
-      <li>Moves need <b>hold-to-move</b>: releasing the button stops the robot and switches the servos off.</li>
-      <li>STOP in this page is <b>not</b> an E-stop.</li>
+      <li><i data-icon="check"></i><span data-i18n="confirm.c1">Someone is at the teach pendant with the E-stop in reach.</span></li>
+      <li><i data-icon="check"></i><span data-i18n="confirm.c2">The working area is clear of people and loose objects.</span></li>
+      <li><i data-icon="check"></i><span data-i18n-html="confirm.c3">Moves need hold-to-move.</span></li>
+      <li><i data-icon="check"></i><span data-i18n-html="confirm.c4">STOP on this page is not an emergency stop.</span></li>
     </ul>
-    <input id="confirm-text" placeholder="Type REAL to confirm" autocomplete="off">
-    <div class="row">
-      <button class="btn" type="button" id="confirm-cancel">Cancel</button>
-      <button class="btn warn" type="submit">Take control</button>
+    <label class="field">
+      <span class="field-label" data-i18n="confirm.typeLabel">Type REAL to confirm</span>
+      <input id="confirm-text" autocomplete="off" spellcheck="false" placeholder="REAL" dir="ltr">
+    </label>
+    <div class="sheet-actions">
+      <button class="btn" type="button" id="confirm-cancel" data-i18n="common.cancel">Cancel</button>
+      <button class="btn btn-caution" type="submit" data-i18n="confirm.take">Take control</button>
     </div>
   </form>
 </div>
 
-<header>
-  <div class="brand">RV-2AJ <span>Digital Twin</span></div>
-  <div class="status">
-    <span class="pill" id="conn"><i></i><b>Offline</b></span>
-    <span class="pill mode" id="mode">—</span>
-    <span class="pill" id="moveit-pill" title="MoveIt motion planning">MoveIt —</span>
+<!-- ============================================================ top bar -->
+<header class="topbar glass">
+  <div class="brand">
+    <span class="brand-mark"><i data-icon="robot-arm"></i></span>
+    <span class="brand-name">RV-2AJ <span class="brand-sub" data-i18n="brand.twin">Digital Twin</span></span>
   </div>
-  <div class="controls">
-    <label class="speed" title="Speed cap for all moves">Speed
-      <input type="range" id="speed" min="1" max="100" value="50"><output id="speed-out">50 %</output>
-    </label>
-    <span class="real-only servo-group">
-      <span class="pill" id="servo-pill">Servo ?</span>
-      <button class="btn small" id="servo-on">Servo ON</button>
-      <button class="btn small" id="alarm-reset">Reset alarm</button>
-    </span>
-    <button class="btn" id="control-btn">Take control</button>
-    <button class="btn stop" id="stop-btn" title="Cancels motion (REAL: also switches the servos off). Not an E-stop.">■ STOP</button>
+
+  <div class="status" aria-live="polite">
+    <span class="chip" id="chip-conn" data-state="bad"><span class="dot"></span><span class="chip-text" data-i18n="status.offline">Offline</span></span>
+    <span class="chip chip-mode" id="chip-mode" data-mode="none"><span class="chip-icon"></span><span class="chip-text">—</span><span class="chip-sub"></span></span>
+    <span class="chip" id="chip-moveit" data-state="idle"><span class="dot"></span><span class="chip-text">MoveIt</span></span>
+    <span class="chip" id="chip-ready" data-state="idle"><span class="dot"></span><span class="chip-text">—</span></span>
+  </div>
+
+  <div class="bar-controls">
+    <div class="speed" id="speed-wrap" data-i18n-title="speed.title">
+      <i data-icon="gauge"></i>
+      <label for="speed" class="sr-only" data-i18n="speed.label">Speed</label>
+      <input type="range" id="speed" class="range" min="1" max="100" value="50" dir="ltr">
+      <output id="speed-out" for="speed" class="num">50 %</output>
+    </div>
+    <span class="speed-warn hidden" id="speed-warn" role="status"><i data-icon="triangle-alert"></i><span data-i18n="speed.warn">Fast: keep the E-stop in reach</span></span>
+
+    <div class="group real-only" role="group" data-i18n-aria="servo.group">
+      <span class="chip" id="chip-servo" data-state="idle"><i data-icon="power"></i><span class="chip-text">Servo ?</span></span>
+      <button class="btn btn-sm" id="servo-on"><span data-i18n="servo.on">Servo ON</span></button>
+      <button class="btn btn-sm" id="alarm-reset"><i data-icon="bell-off"></i><span data-i18n="servo.reset">Reset alarm</span></button>
+    </div>
+
+    <button class="btn btn-sm" id="control-btn"><span class="ctl-icon"></span><span class="ctl-text" data-i18n="control.take">Take control</span></button>
+
+    <div class="prefs">
+      <button class="btn btn-icon btn-ghost js-theme" data-i18n-aria="prefs.toDark"><i data-icon="moon"></i></button>
+      <label class="lang-select"><i data-icon="languages"></i>
+        <select class="js-lang" data-i18n-aria="prefs.lang">
+          <option value="en">EN</option><option value="fr">FR</option><option value="ar">ع</option>
+        </select>
+      </label>
+    </div>
+
+    <button class="btn btn-stop" id="stop-btn" data-i18n-title="stop.title"><i data-icon="octagon-x"></i><span data-i18n="stop.label">STOP</span></button>
   </div>
 </header>
 
-<div id="real-banner" class="banner hidden">
-  REAL ROBOT — hold-to-move is active. STOP is not an E-stop: keep the pendant E-stop within reach.
-</div>
+<div id="real-banner" class="real-banner hidden" role="alert"><i data-icon="shield-alert"></i><span data-i18n="real.banner">Real robot: hold-to-move is active.</span></div>
 
-<main>
-  <section id="view">
-    <div id="canvas-wrap"></div>
-    <div class="view-tools">
-      <button class="btn small" data-view="iso">3D</button>
-      <button class="btn small" data-view="front">Front</button>
-      <button class="btn small" data-view="side">Side</button>
-      <button class="btn small" data-view="top">Top</button>
-      <label class="toggle"><input type="checkbox" id="show-ghost" checked> Preview</label>
-      <label class="toggle"><input type="checkbox" id="show-path" checked> Path</label>
-      <label class="toggle"><input type="checkbox" id="show-ws"> Workspace</label>
+<!-- ============================================================ main -->
+<main class="workbench">
+  <section class="viewport" id="viewport" data-i18n-aria="view.label">
+    <div id="canvas-wrap" class="canvas-wrap"></div>
+    <div id="marker-labels" class="marker-labels" aria-hidden="true"></div>
+
+    <div class="view-toolbar glass" role="toolbar" data-i18n-aria="view.label">
+      <div class="seg" id="view-seg">
+        <button data-view="iso" class="active" data-i18n="view.iso">3D</button>
+        <button data-view="front" data-i18n="view.front">Front</button>
+        <button data-view="side" data-i18n="view.side">Side</button>
+        <button data-view="top" data-i18n="view.top">Top</button>
+      </div>
+      <span class="divider" aria-hidden="true"></span>
+      <button class="toggle-btn" id="show-ghost" aria-pressed="true"><i data-icon="ghost"></i><span data-i18n="view.preview">Preview</span></button>
+      <button class="toggle-btn" id="show-path" aria-pressed="true"><i data-icon="spline"></i><span data-i18n="view.path">Path</span></button>
+      <button class="toggle-btn" id="show-ws" aria-pressed="false"><i data-icon="grid-3x3"></i><span data-i18n="view.workspace">Workspace</span></button>
     </div>
-    <div id="toast" class="toast hidden"></div>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <div class="telemetry glass">
+      <div class="tm"><span class="tm-label" data-i18n="tm.tool">Tool</span><span class="tm-val num" id="ro-tool">—</span></div>
+      <div class="tm"><span class="tm-label" data-i18n="tm.joints">Joints</span><span class="tm-val num" id="ro-joints">—</span></div>
+      <div class="tm"><span class="tm-label" data-i18n="tm.gripper">Gripper</span><span class="tm-val" id="ro-grip">—</span></div>
+      <div class="tm tm-job"><span class="tm-label" data-i18n="tm.job">Job</span><span class="tm-val" id="ro-job">—</span></div>
+    </div>
   </section>
 
-  <aside>
-    <nav class="tabs">
-      <button data-tab="jog" class="active">Jog</button>
-      <button data-tab="move">Move</button>
-      <button data-tab="gripper">Gripper</button>
-      <button data-tab="program">Program</button>
-      <button data-tab="workspace">Workspace</button>
-      <button data-tab="log">Log <span id="log-badge" class="badge hidden">0</span></button>
+  <aside class="panel glass">
+    <nav class="tabbar" role="tablist">
+      <button role="tab" data-tab="jog" aria-selected="true"><i data-icon="sliders-horizontal"></i><span data-i18n="tab.jog">Jog</span></button>
+      <button role="tab" data-tab="move" aria-selected="false"><i data-icon="crosshair"></i><span data-i18n="tab.move">Move</span></button>
+      <button role="tab" data-tab="gripper" aria-selected="false"><i data-icon="grab"></i><span data-i18n="tab.gripper">Gripper</span></button>
+      <button role="tab" data-tab="program" aria-selected="false"><i data-icon="list-ordered"></i><span data-i18n="tab.program">Program</span></button>
+      <button role="tab" data-tab="workspace" aria-selected="false"><i data-icon="map"></i><span data-i18n="tab.workspace">Workspace</span></button>
+      <button role="tab" data-tab="log" aria-selected="false"><i data-icon="scroll-text"></i><span data-i18n="tab.log">Log</span><b id="log-badge" class="badge hidden">0</b></button>
     </nav>
 
-    <!-- Jog -->
-    <div class="tab" id="tab-jog">
-      <p class="muted">Set target angles, <b>Preview</b>, then <b>Move</b>.</p>
-      <div id="jog-rows"></div>
-      <div class="row">
-        <span class="muted">Step</span>
-        <div class="seg" id="jog-step">
-          <button data-step="1">1°</button><button data-step="5" class="active">5°</button><button data-step="10">10°</button>
+    <!-- ---------------------------------------------------------- jog -->
+    <div class="tab" id="tab-jog" role="tabpanel">
+      <div class="tab-body">
+        <div class="section-head">
+          <h2 class="section-title" data-i18n="jog.title">Joint targets</h2>
+          <div class="seg seg-sm" id="jog-step" role="group" data-i18n-aria="jog.step">
+            <button data-step="1">1°</button><button data-step="5" class="active">5°</button><button data-step="10">10°</button>
+          </div>
         </div>
-        <button class="btn small" id="jog-copy">Copy current</button>
+        <p class="hint" data-i18n-html="jog.hint">Set the targets, Preview the path, then Move.</p>
+        <div class="group-list" id="jog-rows"></div>
+        <button class="btn btn-ghost btn-sm btn-inline" id="jog-copy"><i data-icon="locate-fixed"></i><span data-i18n="jog.copy">Copy current position</span></button>
       </div>
-      <div class="actions">
-        <button class="btn primary" id="jog-preview">Preview</button>
-        <button class="btn go move-btn" disabled>Move</button>
-      </div>
-    </div>
-
-    <!-- Move to point -->
-    <div class="tab hidden" id="tab-move">
-      <p class="muted">Flange position in the base frame (mm).</p>
-      <div class="grid3">
-        <label>X<input type="number" id="pt-x" value="250" step="5"></label>
-        <label>Y<input type="number" id="pt-y" value="0" step="5"></label>
-        <label>Z<input type="number" id="pt-z" value="450" step="5"></label>
-      </div>
-      <label class="check"><input type="checkbox" id="pt-down" checked> Tool pointing straight down</label>
-      <div class="row">
-        <button class="btn small" id="pt-copy">Use current</button>
-        <span class="muted">Named:</span>
-        <button class="btn small" id="named-home">Home</button>
-        <button class="btn small" id="named-ready">Ready</button>
-      </div>
-      <div class="actions">
-        <button class="btn primary" id="pt-preview">Preview</button>
-        <button class="btn go move-btn" disabled>Move</button>
+      <div class="tab-foot">
+        <button class="btn btn-secondary" id="jog-preview"><i data-icon="eye"></i><span data-i18n="action.preview">Preview</span></button>
+        <button class="btn btn-go hold-btn move-btn" disabled><span class="hold-fill"></span><i data-icon="play"></i><span class="hold-label" data-i18n="action.move">Move</span></button>
       </div>
     </div>
 
-    <!-- Gripper -->
-    <div class="tab hidden" id="tab-gripper">
-      <div class="gripper-state">
-        <div class="jaw" id="jaw-l"></div><div class="jaw right" id="jaw-r"></div>
+    <!-- ---------------------------------------------------------- move to point -->
+    <div class="tab hidden" id="tab-move" role="tabpanel">
+      <div class="tab-body">
+        <h2 class="section-title" data-i18n="move.title">Flange position</h2>
+        <p class="hint" data-i18n="move.hint">Base frame, in millimetres.</p>
+        <div class="fields fields-3">
+          <label class="field"><span class="field-label">X</span><span class="unit-input"><input type="number" id="pt-x" value="250" step="5" dir="ltr"><span class="unit">mm</span></span></label>
+          <label class="field"><span class="field-label">Y</span><span class="unit-input"><input type="number" id="pt-y" value="0" step="5" dir="ltr"><span class="unit">mm</span></span></label>
+          <label class="field"><span class="field-label">Z</span><span class="unit-input"><input type="number" id="pt-z" value="450" step="5" dir="ltr"><span class="unit">mm</span></span></label>
+        </div>
+        <label class="switch-row"><span data-i18n="move.down">Tool pointing straight down</span><input type="checkbox" class="switch" id="pt-down" role="switch" checked></label>
+        <button class="btn btn-ghost btn-sm btn-inline" id="pt-copy"><i data-icon="locate-fixed"></i><span data-i18n="move.useCurrent">Use current position</span></button>
+
+        <h2 class="section-title section-gap" data-i18n="move.named">Named poses</h2>
+        <div class="pose-grid">
+          <button class="pose-card" id="named-home"><span class="pose-icon"><i data-icon="house"></i></span><span class="pose-name" data-i18n="pose.home">Home</span><span class="pose-sub" data-i18n="pose.homeSub">All joints at 0°</span></button>
+          <button class="pose-card" id="named-ready"><span class="pose-icon"><i data-icon="scan-line"></i></span><span class="pose-name" data-i18n="pose.ready">Ready</span><span class="pose-sub" data-i18n="pose.readySub">Tool down</span></button>
+        </div>
       </div>
-      <p class="center" id="gripper-text">—</p>
-      <div class="actions">
-        <button class="btn" id="grip-open">Open</button>
-        <button class="btn primary" id="grip-close">Close</button>
+      <div class="tab-foot">
+        <button class="btn btn-secondary" id="pt-preview"><i data-icon="eye"></i><span data-i18n="action.preview">Preview</span></button>
+        <button class="btn btn-go hold-btn move-btn" disabled><span class="hold-fill"></span><i data-icon="play"></i><span class="hold-label" data-i18n="action.move">Move</span></button>
       </div>
-      <p class="muted small-text">Real robot: HOPEN 1 / HCLOSE 1. The hand has no sensor, so the state shown is the last command.</p>
     </div>
 
-    <!-- Program -->
-    <div class="tab hidden" id="tab-program">
-      <div class="row">
-        <label class="btn small file">Open file…<input type="file" id="prog-file" accept=".mb4,.mb5,.pos,.POS,.txt,.prg"></label>
-        <button class="btn small" id="prog-example">Example</button>
-        <label class="inline">Floor <input type="number" id="prog-floor" value="0" step="5"> mm</label>
+    <!-- ---------------------------------------------------------- gripper -->
+    <div class="tab hidden" id="tab-gripper" role="tabpanel">
+      <div class="tab-body">
+        <div class="gripper-stage">
+          <svg class="gripper-viz" viewBox="0 0 220 150" aria-hidden="true">
+            <defs>
+              <linearGradient id="g-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g-stop-a"/><stop offset="1" class="g-stop-b"/></linearGradient>
+            </defs>
+            <rect class="g-mount" x="96" y="2" width="28" height="16" rx="4"/>
+            <rect class="g-body" x="42" y="14" width="136" height="40" rx="12" fill="url(#g-body)"/>
+            <g class="g-finger" id="finger-l"><rect x="-9" y="48" width="18" height="86" rx="6"/></g>
+            <g class="g-finger" id="finger-r"><rect x="-9" y="48" width="18" height="86" rx="6"/></g>
+            <line class="g-gap" id="g-gap" x1="100" y1="142" x2="120" y2="142"/>
+          </svg>
+        </div>
+        <p class="grip-state" id="gripper-text">—</p>
+        <p class="grip-width num" id="gripper-width"></p>
+        <p class="grip-last" id="grip-last" aria-live="polite"></p>
+        <p class="note real-only" data-i18n="grip.noSensor">The hand has no sensor.</p>
       </div>
-      <textarea id="prog-text" spellcheck="false" placeholder="MELFA BASIC program, DEF POS list or serial script…"></textarea>
-      <div class="actions">
-        <button class="btn primary" id="prog-check">Check</button>
-        <button class="btn" id="prog-preview" disabled>Preview</button>
-        <button class="btn go" id="prog-play" disabled>Play (simulation)</button>
+      <div class="tab-foot">
+        <button class="btn" id="grip-open"><i data-icon="hand"></i><span data-i18n="grip.open">Open</span></button>
+        <button class="btn btn-primary" id="grip-close"><i data-icon="grab"></i><span data-i18n="grip.close">Close</span></button>
       </div>
-      <div id="prog-summary" class="muted"></div>
-      <table class="issues"><tbody id="prog-issues"></tbody></table>
     </div>
 
-    <!-- Workspace -->
-    <div class="tab hidden" id="tab-workspace">
-      <p class="muted">Tool-down working area at a flange height, coloured by pick-and-place cycle time.</p>
-      <div class="grid3">
-        <label>Height Z<input type="number" id="ws-z" value="110" step="10"></label>
-        <label>Pick X<input type="number" id="ws-px" value="250" step="10"></label>
-        <label>Pick Y<input type="number" id="ws-py" value="0" step="10"></label>
-        <label>OVRD %<input type="number" id="ws-ovrd" value="100" min="1" max="100"></label>
-        <label>SPD mm/s<input type="number" id="ws-spd" value="500" step="50"></label>
-        <label>Grid mm<input type="number" id="ws-step" value="20" min="10" step="10"></label>
+    <!-- ---------------------------------------------------------- program -->
+    <div class="tab hidden" id="tab-program" role="tabpanel">
+      <div class="tab-body">
+        <div class="seg seg-full" id="prog-mode" role="group">
+          <button data-pm="steps" class="active" data-i18n="prog.steps">Steps</button>
+          <button data-pm="melfa" data-i18n="prog.melfa">MELFA text</button>
+        </div>
+
+        <div id="pm-steps">
+          <div class="prog-head">
+            <input id="prog-name" class="title-input" data-i18n-aria="prog.name" maxlength="40" spellcheck="false">
+            <div class="icon-row">
+              <button class="btn btn-icon btn-ghost" id="seq-examples" aria-haspopup="menu" data-i18n-title="prog.examples" data-i18n-aria="prog.examples"><i data-icon="book-open"></i></button>
+              <button class="btn btn-icon btn-ghost" id="seq-new" data-i18n-title="prog.new" data-i18n-aria="prog.new"><i data-icon="file-plus"></i></button>
+              <label class="btn btn-icon btn-ghost file-btn" data-i18n-title="prog.open" data-i18n-aria="prog.open"><i data-icon="file-up"></i><input type="file" id="seq-open" accept=".json,application/json"></label>
+              <button class="btn btn-icon btn-ghost" id="seq-save" data-i18n-title="prog.save" data-i18n-aria="prog.save"><i data-icon="file-down"></i></button>
+              <button class="btn btn-icon btn-ghost" id="seq-export" data-i18n-title="prog.export" data-i18n-aria="prog.export"><i data-icon="file-code"></i></button>
+            </div>
+          </div>
+
+          <ol class="steps" id="steps"></ol>
+          <div class="empty" id="steps-empty">
+            <span class="empty-icon"><i data-icon="map-pin"></i></span>
+            <p class="empty-title" data-i18n="prog.emptyTitle">No steps yet</p>
+            <p class="empty-text" data-i18n="prog.emptyText">Jog the arm to the first point and add it as a waypoint.</p>
+            <button class="btn btn-sm btn-ghost btn-inline" id="empty-examples"><i data-icon="book-open"></i><span data-i18n="prog.fromExample">Start from an example</span></button>
+          </div>
+
+          <button class="btn btn-secondary btn-block" id="add-step-btn" aria-haspopup="menu" aria-expanded="false" popovertarget="add-step-menu"><i data-icon="plus"></i><span data-i18n="prog.add">Add step</span></button>
+
+          <div class="run-card">
+            <div class="fields fields-2">
+              <label class="field"><span class="field-label" data-i18n="run.floor">Floor height (mm)</span><input type="number" id="seq-floor" step="5" data-i18n-ph="run.floorNone" dir="ltr"></label>
+              <label class="field"><span class="field-label" data-i18n="run.start">Start at</span><select id="seq-start"></select></label>
+              <label class="field"><span class="field-label" data-i18n="run.repeat">Repeat</span><select id="seq-repeat">
+                <option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option>
+                <option value="10">10×</option><option value="25">25×</option><option value="0" data-i18n="run.forever">Until stopped</option>
+              </select></label>
+            </div>
+            <p class="run-summary" id="seq-summary" data-i18n="run.idle">Check the program to preview it in 3D, then run it.</p>
+            <div class="progress hidden" id="seq-progress"><div class="progress-track"><div class="progress-bar"></div></div><span class="progress-text num"></span></div>
+            <p class="note real-only" data-i18n="run.lineNote">On the real robot, straight moves run as short joint moves with brief stops.</p>
+          </div>
+        </div>
+
+        <div id="pm-melfa" hidden>
+          <div class="row">
+            <label class="btn btn-sm file-btn"><i data-icon="file-up"></i><span data-i18n="melfa.open">Open file…</span><input type="file" id="prog-file" accept=".mb4,.mb5,.pos,.POS,.txt,.prg"></label>
+            <button class="btn btn-sm" id="prog-example" data-i18n="melfa.example">Example</button>
+            <label class="inline-field"><span data-i18n="melfa.floor">Floor (mm)</span><input type="number" id="prog-floor" value="0" step="5" dir="ltr"></label>
+          </div>
+          <textarea id="prog-text" class="code" spellcheck="false" dir="ltr" data-i18n-ph="melfa.placeholder"></textarea>
+          <p class="note" data-i18n="melfa.simOnly">MELFA text programs play in simulation only.</p>
+          <p id="prog-summary" class="run-summary"></p>
+          <ul class="issues" id="prog-issues"></ul>
+        </div>
       </div>
-      <div class="actions"><button class="btn primary" id="ws-show">Show map</button></div>
-      <div id="ws-legend" class="legend hidden"><span id="ws-min"></span><i></i><span id="ws-max"></span></div>
-      <p class="muted" id="ws-info">Click two points on the map to estimate the cycle time between them.</p>
-      <p class="muted small-text">Best-case times: spec speeds, no acceleration ramps.</p>
+      <div class="tab-foot" id="foot-steps">
+        <button class="btn btn-secondary" id="seq-check"><i data-icon="eye"></i><span data-i18n="run.check">Check and preview</span></button>
+        <button class="btn btn-go hold-btn" id="seq-run" disabled><span class="hold-fill"></span><i data-icon="play"></i><span class="hold-label" data-i18n="run.run">Run</span></button>
+      </div>
+      <div class="tab-foot" id="foot-melfa" hidden>
+        <button class="btn btn-secondary" id="prog-check"><i data-icon="check"></i><span data-i18n="melfa.check">Check</span></button>
+        <button class="btn" id="prog-preview" disabled><i data-icon="eye"></i><span data-i18n="melfa.preview">Preview</span></button>
+        <button class="btn btn-go" id="prog-play" disabled><i data-icon="play"></i><span data-i18n="melfa.play">Play in simulation</span></button>
+      </div>
     </div>
 
-    <!-- Log -->
-    <div class="tab hidden" id="tab-log">
-      <div class="row"><button class="btn small" id="log-clear">Clear</button></div>
-      <ul id="log"></ul>
+    <!-- ---------------------------------------------------------- workspace -->
+    <div class="tab hidden" id="tab-workspace" role="tabpanel">
+      <div class="tab-body">
+        <p class="hint" data-i18n="ws.hint">Tool-down working area at one flange height, coloured by pick-and-place cycle time.</p>
+        <div class="fields fields-3">
+          <label class="field"><span class="field-label" data-i18n="ws.z">Height Z</span><span class="unit-input"><input type="number" id="ws-z" value="110" step="10" dir="ltr"><span class="unit">mm</span></span></label>
+          <label class="field"><span class="field-label" data-i18n="ws.px">Pick X</span><span class="unit-input"><input type="number" id="ws-px" value="250" step="10" dir="ltr"><span class="unit">mm</span></span></label>
+          <label class="field"><span class="field-label" data-i18n="ws.py">Pick Y</span><span class="unit-input"><input type="number" id="ws-py" value="0" step="10" dir="ltr"><span class="unit">mm</span></span></label>
+          <label class="field"><span class="field-label" data-i18n="ws.ovrd">OVRD</span><span class="unit-input"><input type="number" id="ws-ovrd" value="100" min="1" max="100" dir="ltr"><span class="unit">%</span></span></label>
+          <label class="field"><span class="field-label" data-i18n="ws.spd">SPD</span><span class="unit-input"><input type="number" id="ws-spd" value="500" step="50" dir="ltr"><span class="unit">mm/s</span></span></label>
+          <label class="field"><span class="field-label" data-i18n="ws.step">Grid</span><span class="unit-input"><input type="number" id="ws-step" value="20" min="10" step="10" dir="ltr"><span class="unit">mm</span></span></label>
+        </div>
+        <div id="ws-legend" class="legend hidden">
+          <span class="legend-end"><b class="num" id="ws-min"></b><span data-i18n="ws.fastest">fastest</span></span>
+          <i class="legend-bar"></i>
+          <span class="legend-end"><b class="num" id="ws-max"></b><span data-i18n="ws.slowest">slowest</span></span>
+        </div>
+        <p class="ws-info" id="ws-info" data-i18n="ws.click">Click two points on the map to estimate the cycle time between them.</p>
+        <p class="note" data-i18n="ws.note">Best-case times: spec speeds, no acceleration ramps.</p>
+      </div>
+      <div class="tab-foot">
+        <button class="btn btn-primary" id="ws-show"><i data-icon="map"></i><span data-i18n="ws.show">Show map</span></button>
+      </div>
+    </div>
+
+    <!-- ---------------------------------------------------------- log -->
+    <div class="tab hidden" id="tab-log" role="tabpanel">
+      <div class="tab-body tab-body-log">
+        <div class="section-head">
+          <div class="seg seg-sm" id="log-filter" role="group">
+            <button data-filter="all" class="active" data-i18n="log.all">All</button>
+            <button data-filter="warn" data-i18n="log.warn">Warnings</button>
+            <button data-filter="error" data-i18n="log.err">Errors</button>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="log-clear"><i data-icon="trash-2"></i><span data-i18n="log.clear">Clear</span></button>
+        </div>
+        <ol class="log" id="log" data-filter="all"></ol>
+        <p class="empty-text log-empty" id="log-empty" data-i18n="log.empty">Nothing logged yet.</p>
+      </div>
     </div>
   </aside>
 </main>
 
-<footer>
-  <div><span class="label">Tool</span><span id="ro-tool" class="mono">—</span></div>
-  <div><span class="label">Joints</span><span id="ro-joints" class="mono">—</span></div>
-  <div><span class="label">Gripper</span><span id="ro-grip" class="mono">—</span></div>
-  <div><span class="label">Job</span><span id="ro-job" class="mono">idle</span></div>
-</footer>
+<!-- add-step menu (a popover, so the scrolling panel never clips it) -->
+<div id="add-step-menu" class="menu" popover role="menu">
+  <button role="menuitem" data-add="here"><i data-icon="map-pin"></i><span data-i18n="add.here">Waypoint at current position</span></button>
+  <button role="menuitem" data-add="jog"><i data-icon="sliders-horizontal"></i><span data-i18n="add.jog">Waypoint at Jog target</span></button>
+  <button role="menuitem" data-add="open" class="mi-open"><i data-icon="hand"></i><span data-i18n="add.open">Open gripper</span></button>
+  <button role="menuitem" data-add="close" class="mi-close"><i data-icon="grab"></i><span data-i18n="add.close">Close gripper</span></button>
+  <button role="menuitem" data-add="wait"><i data-icon="timer"></i><span data-i18n="add.wait">Wait</span></button>
+  <p class="menu-note" id="add-where"></p>
+</div>
 
-<script type="module" src="app.js"></script>
+<!-- example programs (filled from examples.json) -->
+<div id="examples-menu" class="menu menu-examples" popover role="menu"></div>
+
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

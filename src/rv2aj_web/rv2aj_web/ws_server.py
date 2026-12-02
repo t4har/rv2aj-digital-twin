@@ -178,8 +178,8 @@ class StaticFiles:
         self.mesh_ext = mesh_ext
 
     def resolve(self, path):
-        if path in ('', '/'):
-            path = '/index.html'
+        if path == '' or path.endswith('/'):
+            path += 'index.html'                            # '/' and folders such as '/legacy/'
         if path.startswith('/pkg/'):
             parts = path[5:].split('/', 1)
             if len(parts) != 2 or parts[0] not in self.package_dirs or not parts[1].lower().endswith(self.mesh_ext):

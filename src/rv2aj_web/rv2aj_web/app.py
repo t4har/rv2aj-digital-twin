@@ -5,11 +5,13 @@
 Safety is enforced HERE, not in the web page:
   * a password for everything; only one browser at a time may take control
   * the robot is never moved without a preview first (plan -> show -> confirm)
-  * REAL robot: typed confirmation to take control, speed cap <= 30 %, and HOLD-TO-MOVE:
+  * REAL robot: typed confirmation to take control, a warning above 30 % speed, and HOLD-TO-MOVE:
     the browser must keep sending 'hold' while the button is pressed; if it stops
     (button released, tab closed, network lost) the motion is cancelled AND the servos
     are switched off, which is the only immediate stop the serial protocol offers
-  * MELFA programs play in simulation only
+  * MELFA text programs play in simulation only. Step programs built in the page (waypoints,
+    gripper, waits) also run on the REAL robot, but only from a fresh check of the whole program,
+    from the pose it was checked at, at the speed it was checked at, and while the button is held
   * STOP cancels motion (and in REAL mode switches the servos off). It is NOT an E-stop.
 """
 import hmac
@@ -24,6 +26,7 @@ import traceback
 import uuid
 
 import rclpy
+from action_msgs.msg import GoalStatus
 from control_msgs.action import FollowJointTrajectory, GripperCommand
 from geometry_msgs.msg import Pose
 from moveit_msgs.action import ExecuteTrajectory, MoveGroup
@@ -46,12 +49,14 @@ from rv2aj_melfa import kinematics as kin
 from rv2aj_melfa import workspace as ws_calc
 from rv2aj_melfa.parser import MelfaSyntaxError, parse
 from rv2aj_melfa.planner import Issue, plan as melfa_plan
+from rv2aj_web import sequence as seqmod
 from rv2aj_web.robot_model import RobotModel
 from rv2aj_web.ws_server import StaticFiles, WebServer, WebSocketClosed
 
 ARM = ['j1', 'j2', 'j3', 'j5', 'j6']
 FINGER = 'gripper_finger_joint'
-SPEED_CAP = {'REAL': (10, 30), 'SIM': (50, 100)}     # (default, maximum) in %
+SPEED_CAP = {'REAL': (10, 100), 'SIM': (50, 100)}    # (default, maximum) in %
+FAST_WARNING = 30                                     # REAL: warn above this speed (%)
 HOLD_TIMEOUT = 0.35                                    # s without 'hold' messages -> stop (REAL)
 PLAN_MAX_AGE = 120.0                                   # s a preview stays valid
 
@@ -75,6 +80,7 @@ class Session:
         self.id = uuid.uuid4().hex[:8]
         self.authed = False
         self.last_hold = 0.0
+        self.sequence = None       # this browser's last checked step program
 
 
 class Twin(Node):
@@ -124,7 +130,7 @@ class Twin(Node):
     _NOISE = ('FIFO', 'Octomap', 'octomap', 'No 3D sensor', 'planning volume was not specified',
               'Found empty JointState', '[Deprecated]', 'Executor is not available', 'statistics initialized',
               'Desired controller update period', 'resource manager is not yet initialized',
-              'Waiting RM', 'Waiting for data on')
+              'Waiting RM', 'Waiting for data on', "Tried to remove world object 'web_floor'")
 
     def _on_rosout(self, msg):
         if msg.level >= Log.WARN and msg.name not in ('rv2aj_web',) and 'pal_statistics' not in msg.name \
@@ -228,7 +234,8 @@ class TwinApp:
                 self.sessions.pop(s.id, None)
                 if self.controller == s.id:
                     self.controller = None
-                    if self.job and self.node.mode == 'REAL':
+                    # a step program may repeat until stopped, so it stops in simulation too
+                    if self.job and (self.node.mode == 'REAL' or self.job == 'sequence'):
                         self._stop('controlling browser disconnected')
                     self.node.log('info', 'control released (browser disconnected)')
 
@@ -258,6 +265,8 @@ class TwinApp:
             'servo': self._cmd_servo, 'reset_alarm': self._cmd_reset_alarm, 'gripper': self._gripper,
             'program_check': self._program_check, 'program_play': self._program_play,
             'workspace': self._workspace, 'cycle': self._cycle, 'preview_joints': self._preview_joints,
+            'pose': self._pose, 'sequence_check': self._sequence_check, 'sequence_run': self._sequence_run,
+            'sequence_export': self._sequence_export,
         }
         if cmd not in handlers:
             return self._reply(s, cmd, False, f'unknown command {cmd!r}')
@@ -327,6 +336,11 @@ class TwinApp:
         key = self._mode_key()
         value = max(1, min(int(msg.get('value', 10)), SPEED_CAP[key][1]))
         self.speed[key] = value
+        if key == 'REAL' and value > FAST_WARNING:
+            text = (f'speed {value} %: above {FAST_WARNING} % the real arm moves fast. '
+                    'Keep the area clear and the E-stop within reach.')
+            self.node.log('warn', text)
+            return self._reply(s, 'set_speed', True, text)
         self._reply(s, 'set_speed', True, f'speed cap {value} %')
 
     # ---- planning (always a preview first) -------------------------------------------------
@@ -496,12 +510,12 @@ class TwinApp:
     def _hold_monitor(self):
         while True:
             time.sleep(0.05)
-            if self.node.mode != 'REAL' or self.job != 'moving':
+            if self.node.mode != 'REAL' or self.job not in ('moving', 'sequence'):
                 continue
             holder = self.sessions.get(self.controller)
             if holder is None or time.monotonic() - holder.last_hold > HOLD_TIMEOUT:
                 self._stop('hold-to-move released')
-                while self.job == 'moving':
+                while self.job in ('moving', 'sequence'):
                     time.sleep(0.05)
 
     def _cmd_servo(self, s, msg):
@@ -622,6 +636,233 @@ class TwinApp:
             with self.job_lock:
                 self.job = None
 
+    # ---- step programs (built in the page; run in SIM and on the REAL robot) ---------------------
+    def _pose(self, s, msg):
+        """Flange pose for joint angles, or joint angles for a tool-down X/Y/Z (J6 kept, as Move to point)."""
+        if msg.get('joints') is not None:
+            q = [float(v) for v in msg['joints']]
+            if len(q) != 5:
+                raise ValueError('5 joint values needed (J1 J2 J3 J5 J6)')
+        else:
+            x, y, z = float(msg['x']), float(msg['y']), float(msg['z'])
+            j6 = float(msg.get('j6', 0.0))
+            q = kin.ik((x, y, z, j6 - math.degrees(math.atan2(y, x)), 180.0), flags=6)
+        self._reply(s, 'pose', True, '', ref=msg.get('ref'), joints=list(q), tool=list(kin.fk(q)))
+
+    def _sequence_export(self, s, msg):
+        steps = seqmod.validate(msg.get('steps'))
+        text = seqmod.export_melfa(steps, self.speed[self._mode_key()], msg.get('name') or 'program')
+        self._reply(s, 'sequence_export', True, 'exported', text=text)
+
+    def _sequence_check(self, s, msg):
+        steps = seqmod.validate(msg.get('steps'))
+        start = int(msg.get('start', 0))
+        if not 0 <= start < len(steps):
+            raise ValueError(f'start step must be between 1 and {len(steps)}')
+        start_q = self.node.arm_deg()
+        if start_q is None:
+            return self._reply(s, 'sequence_check', False, 'no joint states from the robot')
+        floor = msg.get('floor')
+        floor = float(floor) if floor not in (None, '') else None
+        repeat = int(msg.get('repeat', 1))
+        if not 0 <= repeat <= seqmod.MAX_REPEAT:
+            raise ValueError(f'repeat must be between 1 and {seqmod.MAX_REPEAT}, or 0 for until stopped')
+        s.sequence = None
+        threading.Thread(target=self._sequence_check_worker, args=(s, steps, start, repeat, start_q, floor),
+                         daemon=True).start()
+
+    def _sequence_check_worker(self, s, steps, start, repeat, start_q, floor):
+        try:
+            mode, speed = self.node.mode, self.speed[self._mode_key()]
+            first, again, issues = seqmod.plan_program(steps, start, start_q, speed, repeat)
+            checked = False
+            if self.node.validity.service_is_ready():
+                self.node.set_floor(floor)
+                for seg, k in first + again:
+                    if seg.kind != 'move':
+                        continue
+                    for i, (q, _t) in enumerate(seg.waypoints):
+                        if i % 3 and i != len(seg.waypoints) - 1:
+                            continue
+                        valid, pairs = self.node.check_state(q)
+                        if not valid:
+                            hits = ', '.join(f'{a} / {b}' for a, b in pairs) or 'unknown parts'
+                            if (k, f'collision: {hits}', 'error') not in issues:
+                                issues.append((k, f'collision: {hits}', 'error'))
+                            break
+                checked = True
+            grips = [i for i, st in enumerate(steps) if st['type'] == 'grip' and (i >= start or again)]
+            if grips and not self.node.gripper.server_is_ready():
+                issues.append((grips[0], 'no gripper controller is running', 'error'))
+            info = [{'duration': 0.0, 'issues': []} for _ in steps]
+            for seg, k in first:
+                info[k]['duration'] += seg.duration
+            for seg, k in again:                       # steps before "start at" only run from cycle 2
+                if k < start:
+                    info[k]['duration'] += seg.duration
+            for k, message, severity in issues:
+                info[k]['issues'].append({'message': message, 'severity': severity})
+            errors = sum(severity == 'error' for _k, _m, severity in issues)
+            frames, frame_steps, frame_times = self._sequence_frames(start_q, first + again)
+            total = sum(seg.duration for seg, _k in first)
+            cycle = sum(seg.duration for seg, _k in again) if again else total
+            sid = uuid.uuid4().hex[:8]
+            s.sequence = {'id': sid, 'first': first, 'again': again, 'repeat': repeat if again else 1,
+                          'start_q': start_q, 'time': time.monotonic(), 'speed': speed, 'mode': mode,
+                          'ok': errors == 0, 'collisions_checked': checked, 'count': len(steps) - start, 'start': start}
+            self._reply(s, 'sequence_check', True,
+                        f'{errors} error(s)' if errors else f'program checked: {total:.1f} s at {speed} %',
+                        seq_id=sid, start=start, repeat=repeat if again else 1, steps=info, errors=errors,
+                        total=total, cycle_time=cycle, speed=speed, collisions_checked=checked, frames=frames,
+                        frame_steps=frame_steps, frame_times=frame_times,
+                        markers=[list(kin.fk(st['joints'])[:3]) if st['type'] == 'move' else None for st in steps])
+        except Exception as exc:
+            traceback.print_exc()
+            self._reply(s, 'sequence_check', False, str(exc))
+
+    def _sequence_frames(self, start_q, pairs, max_frames=180):
+        """Preview frames for a step program, each tagged with its step and its time from the start."""
+        model = self.node.model
+        if model is None:
+            return [], [], []
+        finger = self.node.joints.get(FINGER)
+        q = [math.radians(v) for v in start_q]
+        pts, t0 = [(q, finger, pairs[0][1] if pairs else 0, 0.0)], 0.0
+        for seg, k in pairs:
+            if seg.kind == 'move':
+                for qd, t in seg.waypoints:
+                    q = [math.radians(v) for v in qd]
+                    pts.append((q, finger, k, t0 + t))
+            else:
+                if seg.kind == 'hand' and finger is not None:
+                    finger = 0.0 if seg.close else 0.012
+                pts.append((q, finger, k, t0 + seg.duration))
+            t0 += seg.duration
+        stride = max(1, len(pts) // max_frames)
+        keep = [i for i in range(len(pts))
+                if i % stride == 0 or i == len(pts) - 1 or pts[i][2] != pts[i + 1][2]]
+        base = dict(self.node.joints)
+        frames = []
+        for i in keep:
+            q, f, _k, _t = pts[i]
+            j = dict(base)
+            j.update(zip(ARM, q))
+            if f is not None:
+                j[FINGER] = f
+            frames.append(model.link_poses(j))
+        return frames, [pts[i][2] for i in keep], [round(pts[i][3], 3) for i in keep]
+
+    def _sequence_run(self, s, msg):
+        if not self._require_control(s, 'sequence_run'):
+            return
+        seq, mode = s.sequence, self.node.mode
+        fail = None
+        if seq is None or seq['id'] != msg.get('seq_id') or time.monotonic() - seq['time'] > PLAN_MAX_AGE:
+            fail = 'check expired: check the program again'
+        elif not seq['ok']:
+            fail = 'the check found errors: fix them and check again'
+        elif seq['mode'] != mode:
+            fail = 'the mode changed since the check: check again'
+        elif seq['speed'] != self.speed[self._mode_key()]:
+            fail = 'the speed changed since the check: check again'
+        elif mode == 'REAL' and not seq['collisions_checked']:
+            fail = 'collisions were not checked (MoveIt was not ready): check again'
+        else:
+            now = self.node.arm_deg()
+            if now is None or max(abs(a - b) for a, b in zip(now, seq['start_q'])) > 0.5:
+                fail = 'the robot moved since the check: check again'
+            elif mode == 'REAL' and time.monotonic() - s.last_hold > HOLD_TIMEOUT:
+                fail = 'hold the Run button to run on the real robot'
+        if fail:
+            return self._reply(s, 'sequence_run', False, fail)
+        with self.job_lock:
+            if self.job:
+                return self._reply(s, 'sequence_run', False, f'busy: {self.job}')
+            self.job = 'sequence'
+        s.sequence = None                  # one run per check: the robot is somewhere else afterwards
+        self.stop_flag.clear()
+        threading.Thread(target=self._sequence_worker, args=(s, seq), daemon=True).start()
+
+    def _run_goal(self, client, goal, timeout, what):
+        """Send an action goal, wait for it (STOP can cancel it), raise if it did not succeed."""
+        handle = wait_future(client.send_goal_async(goal), 10)
+        if not handle.accepted:
+            raise RuntimeError(f'the {what} controller refused the command')
+        self.active_goal = handle
+        try:
+            res = wait_future(handle.get_result_async(), timeout)
+        finally:
+            self.active_goal = None
+        if self.stop_flag.is_set() or res.status == GoalStatus.STATUS_SUCCEEDED:
+            return
+        if what == 'gripper' and getattr(res.result, 'stalled', False):
+            return                         # closed on a part: the fingers stopped before the end
+        detail = getattr(res.result, 'error_string', '') or {
+            GoalStatus.STATUS_ABORTED: 'aborted', GoalStatus.STATUS_CANCELED: 'cancelled'}.get(res.status,
+                                                                                               f'status {res.status}')
+        raise RuntimeError(f'{what} failed ({detail})')
+
+    def _sequence_worker(self, s, seq):
+        current, cycle = None, 1
+
+        def progress(step, state):
+            self._send(s, {'t': 'sequence_progress', 'step': step, 'state': state, 'cycle': cycle})
+
+        def run_cycle(pairs):
+            nonlocal current
+            for seg, step in pairs:
+                if self.stop_flag.is_set():
+                    return
+                if step != current:
+                    if current is not None:
+                        progress(current, 'done')
+                    current = step
+                    progress(step, 'running')
+                if seg.kind == 'move' and seg.duration > 1e-3:
+                    goal = FollowJointTrajectory.Goal()
+                    goal.trajectory.joint_names = ARM
+                    goal.trajectory.points = [JointTrajectoryPoint(positions=[math.radians(v) for v in q],
+                                                                   time_from_start=_dur(t)) for q, t in seg.waypoints]
+                    self._run_goal(self.node.arm, goal, seg.duration + 60, 'move')
+                elif seg.kind == 'hand':
+                    goal = GripperCommand.Goal()
+                    goal.command.position = 0.0 if seg.close else 0.012
+                    goal.command.max_effort = 20.0
+                    self._run_goal(self.node.gripper, goal, 15, 'gripper')
+                elif seg.kind == 'wait':
+                    end = time.monotonic() + seg.duration
+                    while time.monotonic() < end and not self.stop_flag.is_set():
+                        time.sleep(0.05)
+            if current is not None and not self.stop_flag.is_set():
+                progress(current, 'done')
+                current = None
+        try:
+            times = 'until stopped' if seq['repeat'] == 0 else f'x{seq["repeat"]}'
+            self.node.log('warn' if self.node.mode == 'REAL' else 'info',
+                          f'program: {seq["count"]} step(s) from step {seq["start"] + 1}'
+                          f'{f", repeating {times}" if seq["again"] else ""} ({self.node.mode})')
+            run_cycle(seq['first'])
+            while seq['again'] and not self.stop_flag.is_set() and (seq['repeat'] == 0 or cycle < seq['repeat']):
+                cycle += 1
+                run_cycle(seq['again'])
+            if self.stop_flag.is_set():
+                if current is not None:
+                    progress(current, 'stopped')
+                return self._reply(s, 'sequence_run', False, 'stopped', step=current, cycle=cycle)
+            self.node.log('info', f'program finished ({cycle} cycle(s))')
+            self._reply(s, 'sequence_run', True, 'program finished', cycle=cycle)
+        except Exception as exc:
+            stopped = self.stop_flag.is_set()
+            if current is not None:
+                progress(current, 'stopped' if stopped else 'failed')
+            text = 'stopped' if stopped else f'step {(current or 0) + 1}: {exc}'
+            self.node.log('warn', f'program {text}')
+            self._reply(s, 'sequence_run', False, text, step=current, cycle=cycle)
+        finally:
+            self.active_goal = None
+            with self.job_lock:
+                self.job = None
+
     # ---- workspace -----------------------------------------------------------------------------
     def _workspace(self, s, msg):
         def work():
@@ -661,6 +902,7 @@ class TwinApp:
             'links': node.model.link_poses(node.joints) if node.model and node.joints else {},
             'tool': list(kin.fk(q)) if q else None, 'job': self.job,
             'speed': self.speed[self._mode_key()], 'speed_max': SPEED_CAP[self._mode_key()][1],
+            'speed_warn': FAST_WARNING if node.mode == 'REAL' else None,
             'servo': self.servo_state, 'hold_required': node.mode == 'REAL',
         }
         with node.log_lock:

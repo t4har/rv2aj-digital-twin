@@ -89,12 +89,13 @@ input[type=number] { font-family: var(--mono); }
 .check { display: flex; align-items: center; gap: 6px; margin: 10px 0; color: var(--text); font-size: 13px; }
 
 /* jog */
-.jog-row { display: grid; grid-template-columns: 26px 1fr 64px 30px 30px; align-items: center; gap: 6px;
+.jog-row { display: grid; grid-template-columns: 26px 1fr 64px 30px 30px 30px; align-items: center; gap: 6px;
   margin: 8px 0; }
+.jog-row .zero { font-size: 15px; line-height: 1; }
 .jog-row b { font-family: var(--mono); }
 .jog-row input[type=range] { width: 100%; }
 .jog-row input[type=number] { width: 64px; padding: 4px; }
-.jog-row .now { grid-column: 2 / 6; font-size: 11px; color: var(--muted); margin-top: -6px; }
+.jog-row .now { grid-column: 2 / 7; font-size: 11px; color: var(--muted); margin-top: -6px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .seg button { border: 0; background: var(--panel); padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12px; }
 .seg button.active { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
@@ -148,3 +149,4 @@ body:not(.real) .real-only { display: none; }
   aside { border-left: 0; border-top: 1px solid var(--line); }
   .controls { margin-left: 0; }
 }
+.speed-warn { background: var(--amber); color: #fff; font-weight: 600; font-size: 12px; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }

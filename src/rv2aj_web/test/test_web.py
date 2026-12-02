@@ -46,8 +46,13 @@ def test_visuals_and_joints(model):
 
 def test_static_whitelist(tmp_path):
     (tmp_path / 'index.html').write_text('hi')
+    (tmp_path / 'legacy').mkdir()
+    (tmp_path / 'legacy' / 'index.html').write_text('old')
     files = StaticFiles(str(tmp_path), {'rv2aj_description': DESC})
     assert files.resolve('/') == str(tmp_path / 'index.html')
+    assert files.resolve('/legacy/') == str(tmp_path / 'legacy' / 'index.html')
+    assert files.resolve('/legacy') is None                  # a folder itself is never served
+    assert files.resolve('/../') is None
     assert files.resolve('/pkg/rv2aj_description/meshes/visual/base.stl')
     for bad in ('/../etc/passwd', '/pkg/rv2aj_description/package.xml', '/pkg/other/x.stl',
                 '/pkg/rv2aj_description/meshes/../../../../../etc/passwd.stl', '/missing.js'):

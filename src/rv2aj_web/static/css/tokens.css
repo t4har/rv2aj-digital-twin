@@ -1,0 +1,202 @@
+/* RV-2AJ twin: fonts and design tokens for the light and dark themes.
+   Inter (OFL) for the interface, IBM Plex Sans Arabic (OFL) for Arabic; both self-hosted. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../vendor/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../vendor/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../vendor/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E,
+    U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('../vendor/fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E,
+    U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600 700;
+  src: url('../vendor/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E,
+    U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
+:root {
+  --font: 'Inter', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace;
+  --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-base: 14px; --fs-lg: 16px; --fs-xl: 19px;
+
+  --r-xs: 7px; --r-sm: 10px; --r-md: 14px; --r-lg: 18px; --r-xl: 22px; --r-2xl: 28px; --pill: 999px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --t-fast: 140ms; --t: 200ms; --t-slow: 320ms;
+
+  /* fixed hues shared by both themes */
+  --hue-open: #0d9488;
+  --hue-close: #7c5cf0;
+
+  /* filled controls carry white (or, on amber, dark) text: every stop meets 4.5:1 in both themes */
+  --fill-primary-top: #0a66f5; --fill-primary: #0857d6; --fill-primary-press: #0749b5;
+  --fill-go-top: #0f8048; --fill-go: #0b6b3c; --fill-go-press: #095a32;
+  --fill-stop-top: #d93025; --fill-stop: #bd2219; --fill-stop-press: #a01b14;
+  --fill-caution-top: #f6b545; --fill-caution: #e8960f; --fill-caution-press: #d58509;
+  --on-caution: #2b1c00;
+}
+
+/* ---- light: porcelain and glass ---- */
+:root, [data-theme='light'] {
+  color-scheme: light;
+  --bg-1: #eef1f5;
+  --bg-2: #e1e6ed;
+  --wash-1: rgba(10, 102, 245, .10);
+  --wash-2: rgba(13, 148, 136, .07);
+
+  --glass: rgba(255, 255, 255, .70);
+  --glass-strong: rgba(255, 255, 255, .86);
+  --glass-edge: rgba(255, 255, 255, .78);
+  --glass-hi: rgba(255, 255, 255, .9);
+  --glass-line: rgba(22, 32, 48, .08);
+
+  --surface: #ffffff;
+  --surface-2: rgba(246, 248, 251, .85);
+  --surface-3: rgba(229, 233, 240, .85);
+  --surface-hover: #f6f8fb;
+  --btn-top: #ffffff;
+  --btn-bottom: #f3f5f8;
+
+  --ink: #14181e;
+  --ink-2: #4b5461;
+  --ink-3: #5d6774;
+  --ink-inverse: #ffffff;
+  --line: rgba(22, 32, 48, .10);
+  --line-strong: rgba(22, 32, 48, .17);
+
+  --accent: #0a66f5;
+  --accent-top: #3484ff;
+  --accent-press: #0752c9;
+  --accent-text: #0656d6;
+  --accent-soft: rgba(10, 102, 245, .11);
+  --accent-softer: rgba(10, 102, 245, .06);
+
+  --go: #16a05c;
+  --go-top: #2fc073;
+  --go-press: #0f7f48;
+  --go-text: #0d7a44;
+  --go-soft: rgba(22, 160, 92, .13);
+
+  --caution: #c77700;
+  --caution-top: #e8930f;
+  --caution-text: #8a5200;
+  --caution-soft: rgba(232, 147, 15, .15);
+  --caution-line: rgba(199, 119, 0, .35);
+
+  --stop: #df3227;
+  --stop-top: #f25a4c;
+  --stop-press: #b9261d;
+  --stop-text: #b3241b;
+  --stop-soft: rgba(223, 50, 39, .11);
+
+  --mirror: #0b8a83;
+  --mirror-soft: rgba(13, 148, 136, .13);
+
+  --shadow-1: 0 1px 2px rgba(18, 28, 45, .07), 0 1px 1px rgba(18, 28, 45, .04);
+  --shadow-2: 0 10px 28px -10px rgba(18, 28, 45, .20), 0 2px 6px -2px rgba(18, 28, 45, .08);
+  --shadow-3: 0 30px 70px -20px rgba(18, 28, 45, .35), 0 8px 20px -8px rgba(18, 28, 45, .15);
+  --ring: 0 0 0 3px rgba(10, 102, 245, .28);
+
+  --scene-top: #f7f9fb;
+  --scene-bottom: #dfe5ec;
+  --rail: rgba(22, 32, 48, .13);
+}
+
+/* ---- dark: graphite and smoked glass ---- */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-1: #0c0f13;
+  --bg-2: #131820;
+  --wash-1: rgba(61, 139, 255, .12);
+  --wash-2: rgba(20, 184, 166, .06);
+
+  --glass: rgba(27, 32, 40, .66);
+  --glass-strong: rgba(31, 37, 46, .88);
+  --glass-edge: rgba(255, 255, 255, .07);
+  --glass-hi: rgba(255, 255, 255, .06);
+  --glass-line: rgba(0, 0, 0, .35);
+
+  --surface: #1c222a;
+  --surface-2: rgba(20, 25, 32, .7);
+  --surface-3: rgba(44, 51, 61, .7);
+  --surface-hover: #232a33;
+  --btn-top: #2a313b;
+  --btn-bottom: #222831;
+
+  --ink: #ebeef2;
+  --ink-2: #aab2bd;
+  --ink-3: #8c95a1;
+  --ink-inverse: #ffffff;
+  --line: rgba(255, 255, 255, .08);
+  --line-strong: rgba(255, 255, 255, .15);
+
+  --accent: #3d8bff;
+  --accent-top: #5b9dff;
+  --accent-press: #2a72e6;
+  --accent-text: #7fb2ff;
+  --accent-soft: rgba(61, 139, 255, .18);
+  --accent-softer: rgba(61, 139, 255, .09);
+
+  --go: #1fae67;
+  --go-top: #35c77d;
+  --go-press: #178c53;
+  --go-text: #4fd18f;
+  --go-soft: rgba(31, 174, 103, .18);
+
+  --caution: #e8960f;
+  --caution-top: #f4ab32;
+  --caution-text: #f6b950;
+  --caution-soft: rgba(232, 150, 15, .16);
+  --caution-line: rgba(244, 171, 50, .4);
+
+  --stop: #ea4337;
+  --stop-top: #f7685b;
+  --stop-press: #c9322a;
+  --stop-text: #ff8177;
+  --stop-soft: rgba(234, 67, 55, .17);
+
+  --mirror: #2dc2b5;
+  --mirror-soft: rgba(45, 194, 181, .15);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-2: 0 12px 30px -10px rgba(0, 0, 0, .55), 0 2px 6px -2px rgba(0, 0, 0, .4);
+  --shadow-3: 0 30px 80px -20px rgba(0, 0, 0, .7);
+  --ring: 0 0 0 3px rgba(61, 139, 255, .35);
+
+  --scene-top: #1b212a;
+  --scene-bottom: #0d1116;
+  --rail: rgba(255, 255, 255, .14);
+}
+
+:lang(ar) { --fs-base: 15px; --fs-md: 14px; --fs-sm: 13px; }
